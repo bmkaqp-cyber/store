@@ -21,6 +21,8 @@
       --danger-bg: #ffeeee;
       --plus: #0ca678;
       --plus-bg: #e6fcf5;
+      --warn: #d9480f;
+      --warn-bg: #fff4e6;
       --radius: 16px;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -35,8 +37,8 @@
     .hidden { display: none !important; }
 
     /* 공통 버튼/인풋 (아이폰 줌 방지 16px) */
-    input, select, button { font-family: inherit; font-size: 16px; }
-    input[type="text"], input[type="password"], input[type="tel"], input[type="month"], select {
+    input, select, button, textarea { font-family: inherit; font-size: 16px; }
+    input[type="text"], input[type="password"], input[type="tel"], input[type="month"], input[type="number"], select, textarea {
       width: 100%;
       padding: 12px 14px;
       border: 1.5px solid var(--border);
@@ -46,7 +48,8 @@
       outline: none;
       transition: border-color .15s;
     }
-    input:focus, select:focus { border-color: var(--primary); }
+    textarea { resize: vertical; line-height: 1.45; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
     .btn {
       border: none;
       border-radius: 12px;
@@ -61,6 +64,8 @@
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-light { background: #f2f4f6; color: var(--text); }
     .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-plus { background: var(--plus-bg); color: #087f5b; }
+    .btn-warn { background: var(--warn-bg); color: var(--warn); }
     .btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 9px; }
 
     /* 로그인 / 대기 화면 */
@@ -79,12 +84,12 @@
     .field-gap label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; font-weight: 600; }
     .error-msg { color: var(--danger); font-size: 13px; margin: 8px 0 0; min-height: 18px; }
 
-    /* 상단 헤더 & 탭 */
+    /* 상단 헤더 & 모드 탭 */
     .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .top-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
     .role-badge {
@@ -120,6 +125,44 @@
       align-items: center;
       justify-content: center;
       padding: 0 5px;
+    }
+
+    /* 매출 관리 / 요금지원 전환 탭 */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #e9ecef;
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+    .mode-tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 8px;
+      border-radius: 11px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--sub);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .mode-tab-btn.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .admin-only-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn);
     }
 
     .store-tabs {
@@ -176,6 +219,10 @@
       padding: 18px 20px 20px;
       box-shadow: 0 8px 20px rgba(49,130,246,0.22);
     }
+    .summary-card.support-theme {
+      background: linear-gradient(135deg, #0b7285, #15aabf);
+      box-shadow: 0 8px 20px rgba(21,170,191,0.22);
+    }
     .month-nav {
       display: flex;
       align-items: center;
@@ -217,19 +264,9 @@
       padding: 9px 0;
       border-bottom: 1px solid rgba(255,255,255,0.14);
     }
-    .summary-breakdown-row:last-child {
-      border-bottom: none;
-    }
-    .summary-breakdown-row span {
-      font-size: 13px;
-      opacity: 0.88;
-      font-weight: 600;
-    }
-    .summary-breakdown-row strong {
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: -0.3px;
-    }
+    .summary-breakdown-row:last-child { border-bottom: none; }
+    .summary-breakdown-row span { font-size: 13px; opacity: 0.88; font-weight: 600; }
+    .summary-breakdown-row strong { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
 
     .summary-meta {
       margin-top: 10px;
@@ -244,6 +281,21 @@
       padding: 4px 9px;
       border-radius: 8px;
     }
+    .btn-share-summary {
+      margin-top: 12px;
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: rgba(255,255,255,0.22);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background .15s, transform .05s;
+    }
+    .btn-share-summary:hover { background: rgba(255,255,255,0.3); }
+    .btn-share-summary:active { transform: scale(0.98); }
 
     /* 퀵 입력 카드 */
     .quick-card {
@@ -260,6 +312,7 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 12px;
+      gap: 8px;
     }
     .quick-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
     .quick-hint { font-size: 12px; color: var(--sub); }
@@ -331,15 +384,8 @@
       margin-bottom: 10px;
       align-items: center;
     }
-    .search-input-wrap {
-      position: relative;
-      flex: 1;
-    }
-    .search-input-wrap input {
-      padding: 10px 34px 10px 13px;
-      border-radius: 12px;
-      font-size: 15px;
-    }
+    .search-input-wrap { position: relative; flex: 1; }
+    .search-input-wrap input { padding: 10px 34px 10px 13px; border-radius: 12px; font-size: 15px; }
     .search-clear-btn {
       position: absolute;
       right: 8px;
@@ -430,12 +476,7 @@
     .sale-final { font-size: 18px; font-weight: 900; color: var(--primary); flex-shrink: 0; }
     .sale-final.neg { color: var(--danger); }
 
-    .sale-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
+    .sale-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .pill {
       font-size: 12px;
       font-weight: 600;
@@ -446,10 +487,12 @@
     }
     .pill.plus { background: var(--plus-bg); color: #087f5b; }
     .pill.minus { background: var(--danger-bg); color: var(--danger); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
 
     .sale-actions {
       display: flex;
       justify-content: flex-end;
+      flex-wrap: wrap;
       gap: 6px;
       border-top: 1px solid #f2f4f6;
       padding-top: 9px;
@@ -461,6 +504,57 @@
       font-size: 14px;
       background: var(--card);
       border-radius: var(--radius);
+    }
+
+    /* 요금지원 전용 스타일 */
+    .support-subtabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .support-subtab {
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--sub);
+      border-radius: 12px;
+      padding: 9px 6px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .support-subtab.active {
+      border-color: #0b7285;
+      background: #e3fafc;
+      color: #0b7285;
+    }
+    .support-alert-banner {
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .support-detail-text {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+    .support-bank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
     }
 
     /* 모달 */
@@ -530,7 +624,7 @@
       padding: 3px 7px;
       border-radius: 6px;
     }
-    .status-pending { background: #fff4e6; color: #d9480f; }
+    .status-pending { background: var(--warn-bg); color: var(--warn); }
     .status-approved { background: var(--plus-bg); color: #087f5b; }
 
     /* 엑셀 업로드 박스 */
@@ -555,8 +649,8 @@
       font-size: 13px;
     }
     .excel-warn {
-      background: #fff4e6;
-      color: #d9480f;
+      background: var(--warn-bg);
+      color: var(--warn);
       padding: 9px 11px;
       border-radius: 10px;
       font-size: 12px;
@@ -611,7 +705,7 @@
   <div id="view-app" class="container hidden">
     <div class="top-bar">
       <div class="top-title">
-        <span>매출 관리</span>
+        <span>매장 관리</span>
         <span id="role-badge" class="role-badge"></span>
       </div>
       <div style="display:flex; gap:6px;">
@@ -622,111 +716,237 @@
       </div>
     </div>
 
+    <!-- 기능 전환 탭 (관리자만 보기 설정 시 대표님 화면에만 표시) -->
+    <div id="mode-tabs" class="mode-tabs hidden">
+      <button id="tab-mode-sales" class="mode-tab-btn active" type="button">📊 매출 관리</button>
+      <button id="tab-mode-support" class="mode-tab-btn" type="button">
+        <span>💸 요금지원·송금</span>
+        <span id="support-admin-badge" class="admin-only-tag hidden">나만 보기</span>
+      </button>
+    </div>
+
     <!-- 매장 탭 (전체 관리자 & 전체 매장 매니저 표시) -->
     <div id="store-tabs" class="store-tabs hidden"></div>
 
-    <!-- 상단 2단 대시보드 (PC/태블릿: 좌우 나란히, 모바일: 위아래) -->
-    <div class="dashboard-grid">
-      <!-- 왼쪽: 월 이동 + 대형 합산 매출 + 정산용 세로 내역 -->
-      <div class="summary-card">
-        <div>
-          <div class="month-nav">
-            <button id="btn-prev-month" class="month-btn">‹</button>
-            <div id="month-label" class="month-label" title="누르면 이번 달로 이동"></div>
-            <button id="btn-next-month" class="month-btn">›</button>
+    <!-- ================= 1. 매출 관리 섹션 ================= -->
+    <div id="section-sales">
+      <div class="dashboard-grid">
+        <!-- 왼쪽: 월 이동 + 대형 합산 매출 + 정산용 세로 내역 + 카톡 공유 -->
+        <div class="summary-card">
+          <div>
+            <div class="month-nav">
+              <button id="btn-prev-month" class="month-btn">‹</button>
+              <div id="month-label" class="month-label" title="누르면 이번 달로 이동"></div>
+              <button id="btn-next-month" class="month-btn">›</button>
+            </div>
+            <div id="summary-sub" class="summary-sub">최종 합산 매출</div>
+            <div id="summary-total" class="summary-total">0원</div>
           </div>
-          <div id="summary-sub" class="summary-sub">최종 합산 매출</div>
-          <div id="summary-total" class="summary-total">0원</div>
+
+          <div>
+            <div class="summary-breakdown">
+              <div class="summary-breakdown-row">
+                <span>매출 합계 (마진+중고폰)</span>
+                <strong id="summary-gross">0원</strong>
+              </div>
+              <div class="summary-breakdown-row">
+                <span>프리할부</span>
+                <strong id="summary-pre">0원</strong>
+              </div>
+              <div class="summary-breakdown-row">
+                <span>요차송금</span>
+                <strong id="summary-remit">0원</strong>
+              </div>
+            </div>
+
+            <div id="summary-meta" class="summary-meta"></div>
+            <button id="btn-share-summary" class="btn-share-summary hidden" type="button">💬 정산 요약 카톡 공유</button>
+          </div>
         </div>
 
-        <div>
-          <div class="summary-breakdown">
-            <div class="summary-breakdown-row">
-              <span>매출 합계 (마진+중고폰)</span>
-              <strong id="summary-gross">0원</strong>
+        <!-- 오른쪽: 빠른 매출 등록 -->
+        <div class="quick-card">
+          <div>
+            <div class="quick-head">
+              <h2>빠른 매출 등록</h2>
+              <span class="quick-hint">35 → 35만원 / 350000 → 35만원</span>
             </div>
-            <div class="summary-breakdown-row">
-              <span>프리할부</span>
-              <strong id="summary-pre">0원</strong>
+
+            <div id="quick-store-picker" class="store-pick-row hidden"></div>
+
+            <div class="input-box">
+              <label for="q-name">고객이름</label>
+              <input id="q-name" type="text" placeholder="고객 이름 입력" autocomplete="off" />
             </div>
-            <div class="summary-breakdown-row">
-              <span>요차송금</span>
-              <strong id="summary-remit">0원</strong>
+
+            <div class="grid-2">
+              <div class="input-box">
+                <label for="q-margin"><span>마진</span><span class="plus-tag">+ 더하기</span></label>
+                <input id="q-margin" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+                <div id="p-margin" class="converted-preview"></div>
+              </div>
+              <div class="input-box">
+                <label for="q-used"><span>중고폰</span><span class="plus-tag">+ 더하기</span></label>
+                <input id="q-used" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+                <div id="p-used" class="converted-preview"></div>
+              </div>
+              <div class="input-box">
+                <label for="q-pre"><span>프리할부</span><span class="minus-tag">- 빼기</span></label>
+                <input id="q-pre" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+                <div id="p-pre" class="converted-preview minus"></div>
+              </div>
+              <div class="input-box">
+                <label for="q-remit"><span>요차송금</span><span class="minus-tag">- 빼기</span></label>
+                <input id="q-remit" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+                <div id="p-remit" class="converted-preview minus"></div>
+              </div>
             </div>
           </div>
 
-          <div id="summary-meta" class="summary-meta"></div>
+          <div>
+            <div class="calc-bar">
+              <span>예상 최종매출</span>
+              <strong id="q-final">0원</strong>
+            </div>
+            <button id="btn-add-sale" class="btn btn-primary">매출 등록</button>
+          </div>
         </div>
       </div>
 
-      <!-- 오른쪽: 빠른 매출 등록 -->
-      <div class="quick-card">
-        <div>
-          <div class="quick-head">
-            <h2>빠른 매출 등록</h2>
-            <span class="quick-hint">35 → 35만원 / 350000 → 35만원</span>
+      <!-- 고객이름 검색 바 -->
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <input id="search-input" type="text" placeholder="🔍 고객이름 검색..." autocomplete="off" />
+          <button id="btn-search-clear" class="search-clear-btn hidden" type="button">✕</button>
+        </div>
+        <button id="btn-search-scope" class="search-scope-btn" type="button">전체 월</button>
+      </div>
+
+      <!-- 내역 카드 리스트 -->
+      <div class="list-header">
+        <span id="list-title">등록 내역</span>
+        <span id="list-count">0건</span>
+      </div>
+      <div id="sales-list"></div>
+    </div>
+
+    <!-- ================= 2. 요금지원·송금 섹션 ================= -->
+    <div id="section-support" class="hidden">
+      <div class="dashboard-grid">
+        <!-- 왼쪽: 송금 예정 요약 카드 -->
+        <div class="summary-card support-theme">
+          <div>
+            <div id="sup-summary-sub" class="summary-sub">전체 매장 송금 대기 합계</div>
+            <div id="sup-summary-total" class="summary-total">0원</div>
           </div>
-
-          <!-- 전체 합산 탭일 때만 매장 선택 버튼 노출 -->
-          <div id="quick-store-picker" class="store-pick-row hidden"></div>
-
-          <div class="input-box">
-            <label for="q-name">고객이름</label>
-            <input id="q-name" type="text" placeholder="고객 이름 입력" autocomplete="off" />
-          </div>
-
-          <div class="grid-2">
-            <div class="input-box">
-              <label for="q-margin"><span>마진</span><span class="plus-tag">+ 더하기</span></label>
-              <input id="q-margin" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
-              <div id="p-margin" class="converted-preview"></div>
-            </div>
-            <div class="input-box">
-              <label for="q-used"><span>중고폰</span><span class="plus-tag">+ 더하기</span></label>
-              <input id="q-used" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
-              <div id="p-used" class="converted-preview"></div>
-            </div>
-            <div class="input-box">
-              <label for="q-pre"><span>프리할부</span><span class="minus-tag">- 빼기</span></label>
-              <input id="q-pre" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
-              <div id="p-pre" class="converted-preview minus"></div>
-            </div>
-            <div class="input-box">
-              <label for="q-remit"><span>요차송금</span><span class="minus-tag">- 빼기</span></label>
-              <input id="q-remit" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
-              <div id="p-remit" class="converted-preview minus"></div>
+          <div>
+            <div class="summary-breakdown">
+              <div class="summary-breakdown-row">
+                <span>송금 대기</span>
+                <strong id="sup-cnt-pending">0건</strong>
+              </div>
+              <div class="summary-breakdown-row">
+                <span>조건부 대기</span>
+                <strong id="sup-cnt-conditional">0건</strong>
+              </div>
+              <div class="summary-breakdown-row">
+                <span>지급 완료</span>
+                <strong id="sup-cnt-completed">0건</strong>
+              </div>
             </div>
           </div>
         </div>
 
-        <div>
-          <div class="calc-bar">
-            <span>예상 최종매출</span>
-            <strong id="q-final">0원</strong>
+        <!-- 오른쪽: 빠른 요금지원 등록 -->
+        <div class="quick-card">
+          <div>
+            <div class="quick-head">
+              <h2>요금지원·송금 등록</h2>
+              <button id="btn-open-kakao-paste" class="btn btn-light btn-sm" type="button">💬 카톡 복붙</button>
+            </div>
+
+            <div id="sup-store-picker" class="store-pick-row hidden"></div>
+
+            <div class="grid-2" style="margin-top:0;">
+              <div class="input-box">
+                <label for="s-name">고객이름</label>
+                <input id="s-name" type="text" placeholder="예: 김춘수" autocomplete="off" />
+              </div>
+              <div class="input-box">
+                <label for="s-phone">연락처</label>
+                <input id="s-phone" type="tel" placeholder="010-0000-0000" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="input-box">
+                <label for="s-open-month">개통월</label>
+                <input id="s-open-month" type="text" placeholder="예: 11월" autocomplete="off" />
+              </div>
+              <div class="input-box">
+                <label for="s-amount">지급 금액 (35→35만)</label>
+                <input id="s-amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="input-box" style="margin-top:10px;">
+              <label for="s-bank">은행 및 계좌번호</label>
+              <input id="s-bank" type="text" placeholder="예: 우리은행 037-03679-10-2001" autocomplete="off" />
+            </div>
+
+            <div class="input-box" style="margin-top:10px;">
+              <label for="s-detail">지원 내용 / 지급 예정일</label>
+              <input id="s-detail" type="text" placeholder="예: 12월말 유선지원금 / 유선설치시 설치비" autocomplete="off" />
+            </div>
+
+            <div class="grid-2">
+              <div class="input-box">
+                <label for="s-status">분류</label>
+                <select id="s-status">
+                  <option value="pending">송금 대기</option>
+                  <option value="conditional">조건부 대기</option>
+                </select>
+              </div>
+              <div class="input-box">
+                <label for="s-count">총 지원횟수</label>
+                <input id="s-count" type="number" min="1" value="1" />
+              </div>
+            </div>
+
+            <div class="input-box" style="margin-top:10px; margin-bottom:12px;">
+              <label for="s-memo">주의 메모 (선택)</label>
+              <input id="s-memo" type="text" placeholder="예: 늦게주면 진상될위험" autocomplete="off" />
+            </div>
           </div>
-          <button id="btn-add-sale" class="btn btn-primary">매출 등록</button>
+
+          <button id="btn-add-support" class="btn btn-primary" style="background:#0b7285;">요금지원 등록</button>
         </div>
       </div>
-    </div>
 
-    <!-- 고객이름 검색 바 -->
-    <div class="search-bar">
-      <div class="search-input-wrap">
-        <input id="search-input" type="text" placeholder="🔍 고객이름 검색..." autocomplete="off" />
-        <button id="btn-search-clear" class="search-clear-btn hidden" type="button">✕</button>
+      <!-- 상태별 서브탭 -->
+      <div class="support-subtabs">
+        <button class="support-subtab active" data-sup-tab="pending" type="button">송금 대기</button>
+        <button class="support-subtab" data-sup-tab="conditional" type="button">조건부 대기</button>
+        <button class="support-subtab" data-sup-tab="completed" type="button">지급 완료</button>
       </div>
-      <button id="btn-search-scope" class="search-scope-btn" type="button">전체 월</button>
-    </div>
 
-    <!-- 내역 카드 리스트 -->
-    <div class="list-header">
-      <span id="list-title">등록 내역</span>
-      <span id="list-count">0건</span>
+      <!-- 요금지원 검색 바 -->
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <input id="sup-search-input" type="text" placeholder="🔍 고객이름 또는 번호 뒷자리 검색..." autocomplete="off" />
+          <button id="btn-sup-search-clear" class="search-clear-btn hidden" type="button">✕</button>
+        </div>
+      </div>
+
+      <div class="list-header">
+        <span id="sup-list-title">송금 대기 내역</span>
+        <span id="sup-list-count">0건</span>
+      </div>
+      <div id="support-list"></div>
     </div>
-    <div id="sales-list"></div>
   </div>
 
-  <!-- 수정 모달 -->
+  <!-- 매출 수정 모달 -->
   <div id="modal-edit" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -771,6 +991,21 @@
     </div>
   </div>
 
+  <!-- 카톡 복붙 자동입력 모달 -->
+  <div id="modal-kakao-paste" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>💬 카톡 양식 붙여넣기</h3>
+        <button id="btn-close-kakao-paste" class="btn btn-light btn-sm">닫기</button>
+      </div>
+      <div class="field-gap">
+        <label for="kakao-paste-text">카톡방 메시지를 그대로 붙여넣으세요</label>
+        <textarea id="kakao-paste-text" rows="7" placeholder="이름 : 김춘수&#10;번호 : 010-3576-7911&#10;개통월 : 11월&#10;금액 : 12월말 유선지원금 77만원 우리은행 037-03679-10-2001"></textarea>
+      </div>
+      <button id="btn-apply-kakao-paste" class="btn btn-primary">자동 채우기</button>
+    </div>
+  </div>
+
   <!-- 관리자 설정 모달 -->
   <div id="modal-settings" class="modal-backdrop hidden">
     <div class="modal-sheet">
@@ -781,7 +1016,7 @@
       <div class="seg-tabs">
         <button class="seg-btn active" data-tab="devices">기기 관리</button>
         <button class="seg-btn" data-tab="stores">매장 관리</button>
-        <button class="seg-btn" data-tab="code">공용 코드</button>
+        <button class="seg-btn" data-tab="code">코드·기능</button>
         <button class="seg-btn" data-tab="excel">엑셀 올리기</button>
       </div>
 
@@ -797,13 +1032,26 @@
         <div id="stores-manage-list"></div>
       </div>
 
-      <!-- 탭3: 공용 코드 변경 -->
+      <!-- 탭3: 공용 코드 & 기능 공개 설정 -->
       <div id="tab-code" class="hidden">
-        <div class="field-gap">
-          <label for="set-access-code">새 공용 접속 코드 (숫자 4~8자리)</label>
-          <input id="set-access-code" type="tel" inputmode="numeric" maxlength="8" />
+        <div class="manage-item" style="margin-bottom:16px;">
+          <div class="field-gap" style="margin-bottom:10px;">
+            <label for="set-support-visibility">💸 요금지원·송금 기능 공개 범위</label>
+            <select id="set-support-visibility">
+              <option value="admin">전체 관리자만 보기 (나만 테스트)</option>
+              <option value="all">전체 직원에게 공개 (바로 사용)</option>
+            </select>
+          </div>
+          <button id="btn-save-visibility" class="btn btn-primary">공개 범위 적용</button>
         </div>
-        <button id="btn-save-code" class="btn btn-primary">접속 코드 저장</button>
+
+        <div class="manage-item">
+          <div class="field-gap" style="margin-bottom:10px;">
+            <label for="set-access-code">새 공용 접속 코드 (숫자 4~8자리)</label>
+            <input id="set-access-code" type="tel" inputmode="numeric" maxlength="8" />
+          </div>
+          <button id="btn-save-code" class="btn btn-light" style="width:100%;">접속 코드 저장</button>
+        </div>
       </div>
 
       <!-- 탭4: 엑셀 일괄 업로드 -->
@@ -867,16 +1115,22 @@
       localStorage.setItem("sales_device_id", deviceId);
     }
 
-    let configData = { accessCode: DEFAULT_CODE, stores: DEFAULT_STORES };
+    let configData = { accessCode: DEFAULT_CODE, stores: DEFAULT_STORES, supportVisibility: "admin" };
     let currentDevice = null;
     let allDevices = [];
     let allSales = [];
+    let allSupports = [];
+
+    let activeMode = "sales"; // 'sales' | 'support'
     let selectedStoreId = "ALL";
     let quickStoreId = DEFAULT_STORES[0].id;
     let editingSaleId = null;
     let parsedExcelRows = [];
     let searchQuery = "";
     let searchAllMonths = false;
+
+    let supportSubTab = "pending"; // 'pending' | 'conditional' | 'completed'
+    let supportSearchQuery = "";
 
     const now = new Date();
     let currentYear = now.getFullYear();
@@ -919,7 +1173,7 @@
       const ref = doc(db, "settings", "main");
       const snap = await getDoc(ref);
       if (!snap.exists()) {
-        await setDoc(ref, { accessCode: DEFAULT_CODE, stores: DEFAULT_STORES });
+        await setDoc(ref, { accessCode: DEFAULT_CODE, stores: DEFAULT_STORES, supportVisibility: "admin" });
       }
     }
 
@@ -967,11 +1221,26 @@
       const isAdmin = currentDevice.role === "admin";
       const isManager = currentDevice.role === "manager";
       const canViewAll = isAdmin || isManager;
+      const supportVis = configData.supportVisibility || "admin";
+      const canUseSupport = supportVis === "all" || isAdmin;
+
+      if (!canUseSupport && activeMode === "support") {
+        activeMode = "sales";
+      }
 
       $("role-badge").textContent = isAdmin
         ? "전체 관리자"
         : (isManager ? "전체 매장" : getStoreName(currentDevice.storeId));
       $("btn-settings").classList.toggle("hidden", !isAdmin);
+      $("btn-share-summary").classList.toggle("hidden", !canViewAll);
+
+      // 기능 전환 탭 표시 여부 (나만 보기 설정 시 대표님에게만 표시)
+      $("mode-tabs").classList.toggle("hidden", !canUseSupport);
+      $("support-admin-badge").classList.toggle("hidden", !(isAdmin && supportVis === "admin"));
+      $("tab-mode-sales").classList.toggle("active", activeMode === "sales");
+      $("tab-mode-support").classList.toggle("active", activeMode === "support");
+      $("section-sales").classList.toggle("hidden", activeMode !== "sales");
+      $("section-support").classList.toggle("hidden", activeMode !== "support");
 
       const pendingCount = allDevices.filter((d) => d.status === "pending").length;
       $("pending-badge").textContent = pendingCount;
@@ -1007,6 +1276,18 @@
         });
       }
 
+      if (activeMode === "sales") {
+        renderSalesSection(canViewAll);
+      } else {
+        renderSupportSection(canViewAll);
+      }
+
+      if (isAdmin && !$("modal-settings").classList.contains("hidden")) {
+        renderSettingsModal();
+      }
+    }
+
+    function renderSalesSection(canViewAll) {
       const pickerEl = $("quick-store-picker");
       const showPicker = canViewAll && selectedStoreId === "ALL";
       pickerEl.classList.toggle("hidden", !showPicker);
@@ -1028,7 +1309,6 @@
       $("month-label").textContent = `${currentYear}년 ${currentMonth}월`;
       const monthKey = formatMonthKey(currentYear, currentMonth);
 
-      // 월별 합산 카드 (선택된 매장 & 월 기준)
       const monthSales = allSales
         .filter((s) => s.monthKey === monthKey)
         .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
@@ -1056,7 +1336,6 @@
         });
       }
 
-      // 검색어 반영 리스트 필터링
       const q = searchQuery.trim().toLowerCase();
       $("btn-search-clear").classList.toggle("hidden", !q);
       $("btn-search-scope").classList.toggle("active", searchAllMonths);
@@ -1085,7 +1364,6 @@
       }
 
       const listEl = $("sales-list");
-
       if (filtered.length === 0) {
         listEl.innerHTML = `<div class="empty-box">${q ? "검색 결과가 없습니다." : "이번 달 등록된 매출이 없습니다."}</div>`;
       } else {
@@ -1125,11 +1403,305 @@
           listEl.appendChild(card);
         });
       }
-
-      if (isAdmin && !$("modal-settings").classList.contains("hidden")) {
-        renderSettingsModal();
-      }
     }
+
+    function renderSupportSection(canViewAll) {
+      const pickerEl = $("sup-store-picker");
+      const showPicker = canViewAll && selectedStoreId === "ALL";
+      pickerEl.classList.toggle("hidden", !showPicker);
+      if (showPicker) {
+        pickerEl.innerHTML = "";
+        configData.stores.forEach((s) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "store-pick-btn" + (quickStoreId === s.id ? " active" : "");
+          btn.textContent = s.name;
+          btn.onclick = () => {
+            quickStoreId = s.id;
+            renderApp();
+          };
+          pickerEl.appendChild(btn);
+        });
+      }
+
+      const storeFiltered = allSupports.filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
+      const pendingItems = storeFiltered.filter((s) => s.status === "pending");
+      const conditionalItems = storeFiltered.filter((s) => s.status === "conditional");
+      const completedItems = storeFiltered.filter((s) => s.status === "completed");
+
+      const pendingSum = pendingItems.reduce((acc, s) => acc + (s.amount || 0), 0);
+      const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
+
+      $("sup-summary-sub").textContent = `${targetName} 송금 대기 합계`;
+      $("sup-summary-total").textContent = formatWon(pendingSum);
+      $("sup-cnt-pending").textContent = `${pendingItems.length}건`;
+      $("sup-cnt-conditional").textContent = `${conditionalItems.length}건`;
+      $("sup-cnt-completed").textContent = `${completedItems.length}건`;
+
+      document.querySelectorAll(".support-subtab").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.supTab === supportSubTab);
+      });
+
+      const q = supportSearchQuery.trim().toLowerCase();
+      $("btn-sup-search-clear").classList.toggle("hidden", !q);
+
+      const listSource = supportSubTab === "pending"
+        ? pendingItems
+        : (supportSubTab === "conditional" ? conditionalItems : completedItems);
+
+      const filtered = listSource
+        .filter((s) => {
+          if (!q) return true;
+          const hay = `${s.customerName || ""} ${s.phone || ""} ${s.detail || ""} ${s.bank || ""}`.toLowerCase();
+          return hay.includes(q);
+        })
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+      const tabNames = { pending: "송금 대기", conditional: "조건부 대기", completed: "지급 완료" };
+      $("sup-list-title").textContent = `${targetName} ${tabNames[supportSubTab]} 내역`;
+      $("sup-list-count").textContent = `${filtered.length}건`;
+
+      const listEl = $("support-list");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-box">${q ? "검색 결과가 없습니다." : "등록된 내역이 없습니다."}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      filtered.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "sale-card";
+        const remain = item.remainingCount ?? 1;
+        const total = item.totalCount ?? 1;
+
+        card.innerHTML = `
+          ${item.memo ? `<div class="support-alert-banner">⚠️ ${item.memo}</div>` : ""}
+          <div class="sale-top">
+            <div class="sale-name-wrap">
+              ${selectedStoreId === "ALL" ? `<span class="sale-store-tag">${getStoreName(item.storeId)}</span>` : ""}
+              ${item.openMonth ? `<span class="sale-month-tag">${item.openMonth} 개통</span>` : ""}
+              <span class="sale-name"></span>
+            </div>
+            <span class="sale-final">${item.amount ? formatWon(item.amount) : "금액 미정"}</span>
+          </div>
+          <div class="sale-badges">
+            ${item.phone ? `<span class="pill">📞 ${item.phone}</span>` : ""}
+            <span class="pill ${item.status === "completed" ? "plus" : "warn"}">잔여 ${remain} / 총 ${total}회</span>
+          </div>
+          ${item.detail ? `<div class="support-detail-text">📝 ${item.detail}</div>` : ""}
+          ${item.bank ? `
+            <div class="support-bank-row">
+              <span>🏦 ${item.bank}</span>
+              <button class="btn btn-light btn-sm btn-copy-bank" type="button">📋 복사</button>
+            </div>
+          ` : ""}
+          <div class="sale-actions">
+            ${item.status === "conditional" ? `<button class="btn btn-warn btn-sm btn-to-pending" type="button">➡️ 송금 대기로 전환</button>` : ""}
+            ${item.status === "pending" ? `<button class="btn btn-plus btn-sm btn-pay-once" type="button">✅ 1회 지급 완료</button>` : ""}
+            ${item.status === "completed" ? `<button class="btn btn-light btn-sm btn-reopen" type="button">↩️ 대기로 복구</button>` : ""}
+            <button class="btn btn-danger btn-sm btn-sup-del" type="button">삭제</button>
+          </div>
+        `;
+
+        card.querySelector(".sale-name").textContent = item.customerName || "이름 없음";
+
+        const copyBtn = card.querySelector(".btn-copy-bank");
+        if (copyBtn) {
+          copyBtn.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(item.bank);
+              copyBtn.textContent = "✅ 복사됨";
+              setTimeout(() => { copyBtn.textContent = "📋 복사"; }, 1200);
+            } catch {
+              prompt("계좌번호를 복사하세요:", item.bank);
+            }
+          };
+        }
+
+        const toPendingBtn = card.querySelector(".btn-to-pending");
+        if (toPendingBtn) {
+          toPendingBtn.onclick = async () => {
+            await updateDoc(doc(db, "supports", item.id), { status: "pending" });
+          };
+        }
+
+        const payBtn = card.querySelector(".btn-pay-once");
+        if (payBtn) {
+          payBtn.onclick = async () => {
+            const nextRemain = Math.max(0, remain - 1);
+            const nextStatus = nextRemain === 0 ? "completed" : "pending";
+            await updateDoc(doc(db, "supports", item.id), {
+              remainingCount: nextRemain,
+              status: nextStatus
+            });
+          };
+        }
+
+        const reopenBtn = card.querySelector(".btn-reopen");
+        if (reopenBtn) {
+          reopenBtn.onclick = async () => {
+            await updateDoc(doc(db, "supports", item.id), {
+              remainingCount: Math.max(1, remain),
+              status: "pending"
+            });
+          };
+        }
+
+        card.querySelector(".btn-sup-del").onclick = async () => {
+          if (confirm(`'${item.customerName}' 요금지원 내역을 삭제할까요?`)) {
+            await deleteDoc(doc(db, "supports", item.id));
+          }
+        };
+
+        listEl.appendChild(card);
+      });
+    }
+
+    // 모드 전환 탭 이벤트
+    $("tab-mode-sales").onclick = () => { activeMode = "sales"; renderApp(); };
+    $("tab-mode-support").onclick = () => { activeMode = "support"; renderApp(); };
+
+    // 요금지원 서브탭 & 검색 이벤트
+    document.querySelectorAll(".support-subtab").forEach((btn) => {
+      btn.onclick = () => {
+        supportSubTab = btn.dataset.supTab;
+        renderApp();
+      };
+    });
+    $("sup-search-input").addEventListener("input", (e) => {
+      supportSearchQuery = e.target.value;
+      renderApp();
+    });
+    $("btn-sup-search-clear").onclick = () => {
+      supportSearchQuery = "";
+      $("sup-search-input").value = "";
+      renderApp();
+    };
+
+    // 카톡 복붙 자동 파싱
+    $("btn-open-kakao-paste").onclick = () => {
+      $("kakao-paste-text").value = "";
+      $("modal-kakao-paste").classList.remove("hidden");
+    };
+    $("btn-close-kakao-paste").onclick = () => $("modal-kakao-paste").classList.add("hidden");
+    $("btn-apply-kakao-paste").onclick = () => {
+      const raw = $("kakao-paste-text").value.trim();
+      if (!raw) return;
+
+      const nameMatch = raw.match(/이름\s*[:：]\s*(.+)/);
+      const phoneMatch = raw.match(/(01[016789][-\s]?\d{3,4}[-\s]?\d{4})/);
+      const openMatch = raw.match(/개통월\s*[:：]\s*(.+)/);
+      const amountLineMatch = raw.match(/금액\s*[:：]\s*(.+)/);
+      const countMatch = raw.match(/지원횟수\s*[:：]\s*(\d+)/);
+
+      if (nameMatch) $("s-name").value = nameMatch[1].trim();
+      if (phoneMatch) $("s-phone").value = phoneMatch[1].trim();
+      if (openMatch) $("s-open-month").value = openMatch[1].trim();
+      if (countMatch) $("s-count").value = countMatch[1].trim();
+
+      // 계좌번호 + 은행명 추출
+      const bankMatch = raw.match(/((?:우리|국민|농협|신한|하나|기업|카카오|토스|부산|대구|경남|광주|전북|수협|우체국|새마을|신협|SC|씨티|케이뱅크)[은행뱅크금고]*\s*[\d\-]{8,20}|[\d\-]{10,20}\s*(?:우리|국민|농협|신한|하나|기업|카카오|토스|부산|대구|경남|광주|전북|수협|우체국|새마을|신협)[은행뱅크금고]*)/);
+      if (bankMatch) $("s-bank").value = bankMatch[1].trim();
+
+      // 금액 추출 (예: 77만원, 56.100, 22만)
+      const amountLine = amountLineMatch ? amountLineMatch[1].trim() : raw;
+      const manMatch = amountLine.match(/(\d+(?:\.\d+)?)\s*만/);
+      if (manMatch) {
+        $("s-amount").value = manMatch[1];
+      } else {
+        const wonMatch = amountLine.match(/(\d{1,3}(?:[,.]\d{3})+)/);
+        if (wonMatch) $("s-amount").value = wonMatch[1].replace(/[,.]/g, "");
+      }
+
+      // 괄호 안 주의 메모 추출
+      const parenMatch = raw.match(/\(([^)]+)\)/);
+      if (parenMatch) $("s-memo").value = parenMatch[1].trim();
+
+      // 조건부 여부 자동 감지
+      if (raw.includes("설치시") || raw.includes("조건")) {
+        $("s-status").value = "conditional";
+      } else {
+        $("s-status").value = "pending";
+      }
+
+      $("s-detail").value = amountLine.replace(/\([^)]+\)/g, "").trim();
+      $("modal-kakao-paste").classList.add("hidden");
+    };
+
+    // 요금지원 등록
+    $("btn-add-support").onclick = async () => {
+      const customerName = $("s-name").value.trim();
+      if (!customerName) { alert("고객이름을 입력해 주세요."); $("s-name").focus(); return; }
+
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      const targetStoreId = canViewAll
+        ? (selectedStoreId === "ALL" ? quickStoreId : selectedStoreId)
+        : currentDevice.storeId;
+
+      const totalCount = Math.max(1, parseInt($("s-count").value, 10) || 1);
+      const status = $("s-status").value;
+
+      await addDoc(collection(db, "supports"), {
+        storeId: targetStoreId,
+        customerName,
+        phone: $("s-phone").value.trim(),
+        openMonth: $("s-open-month").value.trim(),
+        amount: parseAmount($("s-amount").value),
+        bank: $("s-bank").value.trim(),
+        detail: $("s-detail").value.trim(),
+        memo: $("s-memo").value.trim(),
+        status,
+        totalCount,
+        remainingCount: totalCount,
+        createdAtMs: Date.now()
+      });
+
+      ["s-name", "s-phone", "s-open-month", "s-amount", "s-bank", "s-detail", "s-memo"].forEach((id) => ($(id).value = ""));
+      $("s-count").value = "1";
+      supportSubTab = status;
+      renderApp();
+    };
+
+    // 정산 요약 카톡 공유 / 복사
+    $("btn-share-summary").onclick = async () => {
+      const monthKey = formatMonthKey(currentYear, currentMonth);
+      const monthSales = allSales
+        .filter((s) => s.monthKey === monthKey)
+        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
+
+      const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
+      const totalSum = monthSales.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const totalPre = monthSales.reduce((acc, s) => acc + (s.preInstallment || 0), 0);
+      const preCount = monthSales.filter((s) => (s.preInstallment || 0) > 0).length;
+      const totalRemit = monthSales.reduce((acc, s) => acc + (s.remittance || 0), 0);
+      const remitCount = monthSales.filter((s) => (s.remittance || 0) > 0).length;
+
+      const preText = totalPre > 0 ? `-${formatWon(totalPre)}` : "0원";
+      const remitText = totalRemit > 0 ? `-${formatWon(totalRemit)}` : "0원";
+
+      const summaryText = [
+        `[${targetName} ${currentYear}년 ${currentMonth}월 정산 요약]`,
+        `• 최종 합산 매출: ${formatWon(totalSum)}`,
+        `• 프리할부 합계: ${preText} (${preCount}건)`,
+        `• 요차송금 합계: ${remitText} (${remitCount}건)`
+      ].join("\n");
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ text: summaryText });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      try {
+        await navigator.clipboard.writeText(summaryText);
+        alert("정산 요약이 복사되었습니다.\n카카오톡에 붙여넣기 하세요!");
+      } catch {
+        prompt("아래 정산 요약을 복사해서 카카오톡에 붙여넣기 하세요:", summaryText);
+      }
+    };
 
     function openEditModal(item) {
       editingSaleId = item.id;
@@ -1248,6 +1820,7 @@
       });
 
       $("set-access-code").value = configData.accessCode || DEFAULT_CODE;
+      $("set-support-visibility").value = configData.supportVisibility || "admin";
 
       const prevStore = $("excel-store").value;
       $("excel-store").innerHTML = configData.stores
@@ -1262,7 +1835,7 @@
       updateExcelDuplicateWarn();
     }
 
-    // 검색 이벤트
+    // 매출 검색 이벤트
     $("search-input").addEventListener("input", (e) => {
       searchQuery = e.target.value;
       renderApp();
@@ -1570,6 +2143,16 @@
       $("new-store-name").value = "";
     };
 
+    $("btn-save-visibility").onclick = async () => {
+      const vis = $("set-support-visibility").value;
+      await updateDoc(doc(db, "settings", "main"), { supportVisibility: vis });
+      alert(
+        vis === "all"
+          ? "이제 모든 직원 화면에 '요금지원·송금' 탭이 표시됩니다."
+          : "이제 '요금지원·송금' 탭이 전체 관리자에게만 보입니다."
+      );
+    };
+
     $("btn-save-code").onclick = async () => {
       const code = $("set-access-code").value.trim();
       if (code.length < 4) return alert("코드는 4자리 이상으로 입력해 주세요.");
@@ -1587,6 +2170,9 @@
             configData = snap.data();
             if (!configData.stores || configData.stores.length === 0) {
               configData.stores = DEFAULT_STORES;
+            }
+            if (!configData.supportVisibility) {
+              configData.supportVisibility = "admin";
             }
             renderApp();
           }
@@ -1610,6 +2196,11 @@
 
         onSnapshot(collection(db, "sales"), (snap) => {
           allSales = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderApp();
+        });
+
+        onSnapshot(collection(db, "supports"), (snap) => {
+          allSupports = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           renderApp();
         });
       } catch (err) {
