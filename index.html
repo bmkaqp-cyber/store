@@ -153,7 +153,7 @@
       background: linear-gradient(135deg, #1b64da, #3182f6);
       color: #fff;
       border-radius: 20px;
-      padding: 18px 20px 22px;
+      padding: 18px 20px 20px;
       margin-bottom: 14px;
       box-shadow: 0 8px 20px rgba(49,130,246,0.22);
     }
@@ -183,6 +183,32 @@
     }
     .summary-sub { font-size: 13px; opacity: 0.85; margin-bottom: 4px; }
     .summary-total { font-size: 32px; font-weight: 900; letter-spacing: -0.8px; line-height: 1.15; }
+
+    /* 정산용 차감 항목 (프리할부 / 요차송금) */
+    .summary-deduct-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .summary-deduct-box {
+      background: rgba(255,255,255,0.14);
+      border-radius: 12px;
+      padding: 9px 12px;
+    }
+    .summary-deduct-box span {
+      display: block;
+      font-size: 11px;
+      opacity: 0.85;
+      margin-bottom: 3px;
+      font-weight: 600;
+    }
+    .summary-deduct-box strong {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+
     .summary-meta {
       margin-top: 10px;
       display: flex;
@@ -202,7 +228,7 @@
       background: var(--card);
       border-radius: var(--radius);
       padding: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       box-shadow: 0 2px 10px rgba(0,0,0,0.04);
     }
     .quick-head {
@@ -274,6 +300,59 @@
     .calc-bar span { font-size: 13px; color: var(--sub); font-weight: 700; }
     .calc-bar strong { font-size: 19px; font-weight: 900; color: var(--text); }
 
+    /* 검색 바 */
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+    }
+    .search-input-wrap input {
+      padding: 10px 34px 10px 13px;
+      border-radius: 12px;
+      font-size: 15px;
+    }
+    .search-clear-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: #e5e8eb;
+      color: var(--sub);
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .search-scope-btn {
+      flex-shrink: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--sub);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .search-scope-btn.active {
+      border-color: var(--primary);
+      background: #e8f3ff;
+      color: var(--primary);
+    }
+
     /* 내역 카드 리스트 */
     .list-header {
       display: flex;
@@ -298,7 +377,7 @@
       gap: 8px;
       margin-bottom: 10px;
     }
-    .sale-name-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .sale-name-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
     .sale-store-tag {
       font-size: 11px;
       font-weight: 700;
@@ -306,6 +385,15 @@
       border-radius: 6px;
       background: #f2f4f6;
       color: #4e5968;
+      flex-shrink: 0;
+    }
+    .sale-month-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #e8f3ff;
+      color: var(--primary);
       flex-shrink: 0;
     }
     .sale-name {
@@ -513,7 +601,7 @@
     <!-- 매장 탭 (전체 관리자 & 전체 매장 매니저 표시) -->
     <div id="store-tabs" class="store-tabs hidden"></div>
 
-    <!-- 월 이동 + 대형 합산 매출 -->
+    <!-- 월 이동 + 대형 합산 매출 + 정산용 차감 합계 -->
     <div class="summary-card">
       <div class="month-nav">
         <button id="btn-prev-month" class="month-btn">‹</button>
@@ -522,6 +610,18 @@
       </div>
       <div id="summary-sub" class="summary-sub">최종 합산 매출</div>
       <div id="summary-total" class="summary-total">0원</div>
+
+      <div class="summary-deduct-grid">
+        <div class="summary-deduct-box">
+          <span>프리할부 합계</span>
+          <strong id="summary-pre">0원</strong>
+        </div>
+        <div class="summary-deduct-box">
+          <span>요차송금 합계</span>
+          <strong id="summary-remit">0원</strong>
+        </div>
+      </div>
+
       <div id="summary-meta" class="summary-meta"></div>
     </div>
 
@@ -568,6 +668,15 @@
         <strong id="q-final">0원</strong>
       </div>
       <button id="btn-add-sale" class="btn btn-primary">매출 등록</button>
+    </div>
+
+    <!-- 고객이름 검색 바 -->
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <input id="search-input" type="text" placeholder="🔍 고객이름 검색..." autocomplete="off" />
+        <button id="btn-search-clear" class="search-clear-btn hidden" type="button">✕</button>
+      </div>
+      <button id="btn-search-scope" class="search-scope-btn" type="button">전체 월</button>
     </div>
 
     <!-- 내역 카드 리스트 -->
@@ -727,6 +836,8 @@
     let quickStoreId = DEFAULT_STORES[0].id;
     let editingSaleId = null;
     let parsedExcelRows = [];
+    let searchQuery = "";
+    let searchAllMonths = false;
 
     const now = new Date();
     let currentYear = now.getFullYear();
@@ -878,33 +989,64 @@
       $("month-label").textContent = `${currentYear}년 ${currentMonth}월`;
       const monthKey = formatMonthKey(currentYear, currentMonth);
 
-      const filtered = allSales
+      // 월별 합산 카드 (선택된 매장 & 월 기준)
+      const monthSales = allSales
         .filter((s) => s.monthKey === monthKey)
-        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId))
-        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
 
-      const totalSum = filtered.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const totalSum = monthSales.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const totalPre = monthSales.reduce((acc, s) => acc + (s.preInstallment || 0), 0);
+      const totalRemit = monthSales.reduce((acc, s) => acc + (s.remittance || 0), 0);
+
       const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
       $("summary-sub").textContent = `${targetName} 최종 합산 매출`;
       $("summary-total").textContent = formatWon(totalSum);
+      $("summary-pre").textContent = totalPre > 0 ? `-${formatWon(totalPre)}` : "0원";
+      $("summary-remit").textContent = totalRemit > 0 ? `-${formatWon(totalRemit)}` : "0원";
 
       const metaEl = $("summary-meta");
-      metaEl.innerHTML = `<span class="summary-chip">총 ${filtered.length}건</span>`;
+      metaEl.innerHTML = `<span class="summary-chip">총 ${monthSales.length}건</span>`;
       if (canViewAll && selectedStoreId === "ALL") {
         configData.stores.forEach((st) => {
-          const stSum = filtered
+          const stSum = monthSales
             .filter((s) => s.storeId === st.id)
             .reduce((acc, s) => acc + (s.finalAmount || 0), 0);
           metaEl.innerHTML += `<span class="summary-chip">${st.name} ${formatWon(stSum)}</span>`;
         });
       }
 
-      $("list-title").textContent = `${targetName} 내역`;
-      $("list-count").textContent = `${filtered.length}건`;
+      // 검색어 반영 리스트 필터링
+      const q = searchQuery.trim().toLowerCase();
+      $("btn-search-clear").classList.toggle("hidden", !q);
+      $("btn-search-scope").classList.toggle("active", searchAllMonths);
+
+      const isSearchingAll = Boolean(q && searchAllMonths);
+      const filtered = allSales
+        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId))
+        .filter((s) => (isSearchingAll ? true : s.monthKey === monthKey))
+        .filter((s) => (!q ? true : String(s.customerName || "").toLowerCase().includes(q)))
+        .sort((a, b) => {
+          if (isSearchingAll && a.monthKey !== b.monthKey) {
+            return String(b.monthKey || "").localeCompare(String(a.monthKey || ""));
+          }
+          return (b.createdAtMs || 0) - (a.createdAtMs || 0);
+        });
+
+      if (q) {
+        const searchSum = filtered.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+        $("list-title").textContent = isSearchingAll
+          ? `${targetName} 전체 월 검색 결과`
+          : `${targetName} 검색 결과`;
+        $("list-count").textContent = `${filtered.length}건 · ${formatWon(searchSum)}`;
+      } else {
+        $("list-title").textContent = `${targetName} 내역`;
+        $("list-count").textContent = `${filtered.length}건`;
+      }
+
       const listEl = $("sales-list");
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="empty-box">이번 달 등록된 매출이 없습니다.</div>`;
+        listEl.innerHTML = `<div class="empty-box">${q ? "검색 결과가 없습니다." : "이번 달 등록된 매출이 없습니다."}</div>`;
       } else {
         listEl.innerHTML = "";
         filtered.forEach((item) => {
@@ -920,6 +1062,7 @@
           card.innerHTML = `
             <div class="sale-top">
               <div class="sale-name-wrap">
+                ${isSearchingAll ? `<span class="sale-month-tag">${item.monthKey || ""}</span>` : ""}
                 ${selectedStoreId === "ALL" ? `<span class="sale-store-tag">${getStoreName(item.storeId)}</span>` : ""}
                 <span class="sale-name"></span>
               </div>
@@ -1065,7 +1208,6 @@
 
       $("set-access-code").value = configData.accessCode || DEFAULT_CODE;
 
-      // 엑셀 매장 목록 동기화
       const prevStore = $("excel-store").value;
       $("excel-store").innerHTML = configData.stores
         .map((s) => `<option value="${s.id}">${s.name}</option>`)
@@ -1078,6 +1220,21 @@
       }
       updateExcelDuplicateWarn();
     }
+
+    // 검색 이벤트
+    $("search-input").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderApp();
+    });
+    $("btn-search-clear").onclick = () => {
+      searchQuery = "";
+      $("search-input").value = "";
+      renderApp();
+    };
+    $("btn-search-scope").onclick = () => {
+      searchAllMonths = !searchAllMonths;
+      renderApp();
+    };
 
     // 엑셀 파일 파싱
     $("excel-file-input").addEventListener("change", async (e) => {
@@ -1092,13 +1249,11 @@
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
 
-        // 1) 파일명에서 연·월 자동 추출 (예: 2026년 11월)
         const ymMatch = file.name.match(/(20\d{2})\s*[년.\-_]\s*(\d{1,2})/);
         if (ymMatch) {
           $("excel-month").value = formatMonthKey(parseInt(ymMatch[1], 10), parseInt(ymMatch[2], 10));
         }
 
-        // 2) 시트 내용 또는 파일명에서 매장명 자동 감지
         let detectedStoreId = null;
         for (const st of configData.stores) {
           if (file.name.includes(st.name)) { detectedStoreId = st.id; break; }
@@ -1113,13 +1268,11 @@
         }
         if (detectedStoreId) $("excel-store").value = detectedStoreId;
 
-        // 3) '마진입력' 시트 우선 탐색
         const targetSheetName = wb.SheetNames.find((n) => n.replace(/\s/g, "").includes("마진입력"))
           || wb.SheetNames.find((n) => n.includes("마진"))
           || wb.SheetNames[0];
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[targetSheetName], { header: 1, defval: null });
 
-        // 4) 헤더 행 자동 탐색 ('고객명'과 '마진'이 있는 행)
         let headerIdx = -1;
         let colMap = { name: -1, margin: -1, used: -1, pre: -1, remit: -1 };
         for (let r = 0; r < Math.min(rows.length, 20); r++) {
@@ -1143,7 +1296,6 @@
           return;
         }
 
-        // 5) 데이터 행 추출
         for (let r = headerIdx + 1; r < rows.length; r++) {
           const row = rows[r] || [];
           const rawName = row[colMap.name];
@@ -1193,12 +1345,11 @@
     $("excel-store").addEventListener("change", updateExcelDuplicateWarn);
     $("excel-month").addEventListener("change", updateExcelDuplicateWarn);
 
-    // 엑셀 데이터 Firestore 일괄 등록
     $("btn-upload-excel").onclick = async () => {
       if (parsedExcelRows.length === 0) return;
       const storeId = $("excel-store").value;
       const monthKey = $("excel-month").value;
-      if (!storeId || !monthKey) return alert("저정할 매장과 연·월을 선택해 주세요.");
+      if (!storeId || !monthKey) return alert("저장할 매장과 연·월을 선택해 주세요.");
 
       const ok = confirm(
         `[${getStoreName(storeId)} / ${monthKey}]에 총 ${parsedExcelRows.length}건을 일괄 등록할까요?`
@@ -1234,7 +1385,6 @@
 
         alert(`${getStoreName(storeId)} ${monthKey} 매출 ${parsedExcelRows.length}건이 등록되었습니다!`);
 
-        // 등록한 월로 화면 자동 이동
         const [y, m] = monthKey.split("-").map(Number);
         currentYear = y;
         currentMonth = m;
