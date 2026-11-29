@@ -468,7 +468,7 @@
       </div>
     </div>
 
-    <!-- 매장 탭 (전체 권한자만 표시) -->
+    <!-- 매장 탭 (전체 관리자 & 전체 매장 매니저 표시) -->
     <div id="store-tabs" class="store-tabs hidden"></div>
 
     <!-- 월 이동 + 대형 합산 매출 -->
@@ -622,10 +622,9 @@
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-      onSnapshot, query, where, serverTimestamp
+      onSnapshot, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // 사용자 Firebase 설정값
     const firebaseConfig = {
       apiKey: "AIzaSyDhk2YhaProL0ny3YtyjvL56b25iifIFls",
       authDomain: "data-6204a.firebaseapp.com",
@@ -646,19 +645,17 @@
       { id: "store_sasang", name: "사상점" }
     ];
 
-    // 기기 고유 ID (브라우저 유지)
     let deviceId = localStorage.getItem("sales_device_id");
     if (!deviceId) {
       deviceId = "dev_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
       localStorage.setItem("sales_device_id", deviceId);
     }
 
-    // 상태
     let configData = { accessCode: DEFAULT_CODE, stores: DEFAULT_STORES };
     let currentDevice = null;
     let allDevices = [];
     let allSales = [];
-    let selectedStoreId = "ALL"; // ALL or storeId
+    let selectedStoreId = "ALL";
     let quickStoreId = DEFAULT_STORES[0].id;
     let editingSaleId = null;
 
@@ -668,7 +665,6 @@
 
     const $ = (id) => document.getElementById(id);
 
-    // 금액 혼용 파싱 (1000 미만은 만원 단위, 1000 이상은 원 단위)
     function parseAmount(val) {
       const cleaned = String(val || "").replace(/,/g, "").trim();
       if (!cleaned) return 0;
@@ -693,7 +689,6 @@
       });
     }
 
-    // 초기 Config 보장
     async function ensureConfig() {
       const ref = doc(db, "settings", "main");
       const snap = await getDoc(ref);
@@ -702,7 +697,6 @@
       }
     }
 
-    // 퀵 입력 미리보기 업데이트
     function updateQuickPreview() {
       const fields = [
         ["q-margin", "p-margin", false],
@@ -722,7 +716,6 @@
       $("q-final").style.color = finalAmt < 0 ? "var(--danger)" : "var(--text)";
     }
 
-    // 수정 모달 미리보기 업데이트
     function updateEditPreview() {
       const fields = [
         ["e-margin", "ep-margin", false],
@@ -742,21 +735,23 @@
       $("e-final").style.color = finalAmt < 0 ? "var(--danger)" : "var(--text)";
     }
 
-    // 화면 전체 렌더링
     function renderApp() {
       if (!currentDevice || currentDevice.status !== "approved") return;
 
       const isAdmin = currentDevice.role === "admin";
-      $("role-badge").textContent = isAdmin ? "전체 관리자" : getStoreName(currentDevice.storeId);
+      const isManager = currentDevice.role === "manager";
+      const canViewAll = isAdmin || isManager;
+
+      $("role-badge").textContent = isAdmin
+        ? "전체 관리자"
+        : (isManager ? "전체 매장" : getStoreName(currentDevice.storeId));
       $("btn-settings").classList.toggle("hidden", !isAdmin);
 
-      // 대기 기기 배지
       const pendingCount = allDevices.filter((d) => d.status === "pending").length;
       $("pending-badge").textContent = pendingCount;
       $("pending-badge").classList.toggle("hidden", pendingCount === 0);
 
-      // 권한에 따른 선택 매장 보정
-      if (!isAdmin) {
+      if (!canViewAll) {
         selectedStoreId = currentDevice.storeId;
         quickStoreId = currentDevice.storeId;
       } else {
@@ -768,10 +763,9 @@
         }
       }
 
-      // 매장 탭 렌더링 (관리자 전용)
       const tabsEl = $("store-tabs");
-      tabsEl.classList.toggle("hidden", !isAdmin);
-      if (isAdmin) {
+      tabsEl.classList.toggle("hidden", !canViewAll);
+      if (canViewAll) {
         tabsEl.innerHTML = "";
         const tabItems = [{ id: "ALL", name: "전체 합산" }, ...configData.stores];
         tabItems.forEach((t) => {
@@ -787,9 +781,8 @@
         });
       }
 
-      // 퀵 입력 매장 선택기 (관리자 + 전체 합산 탭일 때만)
       const pickerEl = $("quick-store-picker");
-      const showPicker = isAdmin && selectedStoreId === "ALL";
+      const showPicker = canViewAll && selectedStoreId === "ALL";
       pickerEl.classList.toggle("hidden", !showPicker);
       if (showPicker) {
         pickerEl.innerHTML = "";
@@ -806,11 +799,9 @@
         });
       }
 
-      // 월 표시
       $("month-label").textContent = `${currentYear}년 ${currentMonth}월`;
       const monthKey = formatMonthKey(currentYear, currentMonth);
 
-      // 필터링된 매출
       const filtered = allSales
         .filter((s) => s.monthKey === monthKey)
         .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId))
@@ -821,10 +812,9 @@
       $("summary-sub").textContent = `${targetName} 최종 합산 매출`;
       $("summary-total").textContent = formatWon(totalSum);
 
-      // 전체 탭일 때 매장별 소계 칩 표시
       const metaEl = $("summary-meta");
       metaEl.innerHTML = `<span class="summary-chip">총 ${filtered.length}건</span>`;
-      if (isAdmin && selectedStoreId === "ALL") {
+      if (canViewAll && selectedStoreId === "ALL") {
         configData.stores.forEach((st) => {
           const stSum = filtered
             .filter((s) => s.storeId === st.id)
@@ -833,7 +823,6 @@
         });
       }
 
-      // 리스트 렌더링
       $("list-title").textContent = `${targetName} 내역`;
       $("list-count").textContent = `${filtered.length}건`;
       const listEl = $("sales-list");
@@ -877,17 +866,16 @@
         });
       }
 
-      if (!$("modal-settings").classList.contains("hidden")) {
+      if (isAdmin && !$("modal-settings").classList.contains("hidden")) {
         renderSettingsModal();
       }
     }
 
-    // 수정 모달 열기
     function openEditModal(item) {
       editingSaleId = item.id;
-      const isAdmin = currentDevice.role === "admin";
-      $("edit-store-wrap").classList.toggle("hidden", !isAdmin);
-      if (isAdmin) {
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      $("edit-store-wrap").classList.toggle("hidden", !canViewAll);
+      if (canViewAll) {
         $("e-store").innerHTML = configData.stores
           .map((s) => `<option value="${s.id}" ${s.id === item.storeId ? "selected" : ""}>${s.name}</option>`)
           .join("");
@@ -901,9 +889,7 @@
       $("modal-edit").classList.remove("hidden");
     }
 
-    // 관리자 설정 모달 렌더링
     function renderSettingsModal() {
-      // 1) 기기 목록
       const devEl = $("tab-devices");
       const sorted = [...allDevices].sort((a, b) => (a.status === "pending" ? -1 : 1));
       if (sorted.length === 0) {
@@ -915,7 +901,8 @@
           box.className = "manage-item";
           const isMe = d.id === deviceId;
           const options = [
-            `<option value="ADMIN" ${d.role === "admin" ? "selected" : ""}>전체 권한 (관리자)</option>`,
+            `<option value="ADMIN" ${d.role === "admin" ? "selected" : ""}>전체 관리자 (설정 포함)</option>`,
+            `<option value="MANAGER" ${d.role === "manager" ? "selected" : ""}>전체 매장 (설정 제외)</option>`,
             ...configData.stores.map(
               (s) => `<option value="${s.id}" ${d.role === "staff" && d.storeId === s.id ? "selected" : ""}>${s.name} 전용</option>`
             )
@@ -937,10 +924,12 @@
           if (!isMe) {
             box.querySelector(".btn-dev-save").onclick = async () => {
               const val = box.querySelector(".dev-perm-select").value;
+              const nextRole = val === "ADMIN" ? "admin" : (val === "MANAGER" ? "manager" : "staff");
+              const nextStoreId = (val === "ADMIN" || val === "MANAGER") ? null : val;
               await updateDoc(doc(db, "devices", d.id), {
                 status: "approved",
-                role: val === "ADMIN" ? "admin" : "staff",
-                storeId: val === "ADMIN" ? null : val
+                role: nextRole,
+                storeId: nextStoreId
               });
             };
             box.querySelector(".btn-dev-del").onclick = async () => {
@@ -953,7 +942,6 @@
         });
       }
 
-      // 2) 매장 목록
       const stEl = $("stores-manage-list");
       stEl.innerHTML = "";
       configData.stores.forEach((s) => {
@@ -985,11 +973,9 @@
         stEl.appendChild(box);
       });
 
-      // 3) 공용 코드
       $("set-access-code").value = configData.accessCode || DEFAULT_CODE;
     }
 
-    // 이벤트 연결
     ["q-margin", "q-used", "q-pre", "q-remit"].forEach((id) => $(id).addEventListener("input", updateQuickPreview));
     ["e-margin", "e-used", "e-pre", "e-remit"].forEach((id) => $(id).addEventListener("input", updateEditPreview));
 
@@ -1010,7 +996,6 @@
       renderApp();
     };
 
-    // 로그인 처리
     $("btn-login").onclick = async () => {
       const alias = $("login-alias").value.trim();
       const code = $("login-code").value.trim();
@@ -1022,7 +1007,6 @@
         return;
       }
 
-      // 최초 접속 기기인지 확인
       const existingSnap = await getDocs(collection(db, "devices"));
       const isFirstDevice = existingSnap.empty;
 
@@ -1039,7 +1023,6 @@
       await deleteDoc(doc(db, "devices", deviceId));
     };
 
-    // 매출 등록
     $("btn-add-sale").onclick = async () => {
       const customerName = $("q-name").value.trim();
       if (!customerName) { alert("고객이름을 입력해 주세요."); $("q-name").focus(); return; }
@@ -1050,7 +1033,8 @@
       const remittance = parseAmount($("q-remit").value);
       const finalAmount = margin + usedPhone - preInstallment - remittance;
 
-      const targetStoreId = currentDevice.role === "admin"
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      const targetStoreId = canViewAll
         ? (selectedStoreId === "ALL" ? quickStoreId : selectedStoreId)
         : currentDevice.storeId;
 
@@ -1070,7 +1054,6 @@
       updateQuickPreview();
     };
 
-    // 수정 저장
     $("btn-save-edit").onclick = async () => {
       if (!editingSaleId) return;
       const customerName = $("e-name").value.trim();
@@ -1083,7 +1066,8 @@
       const finalAmount = margin + usedPhone - preInstallment - remittance;
 
       const payload = { customerName, margin, usedPhone, preInstallment, remittance, finalAmount };
-      if (currentDevice.role === "admin") {
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      if (canViewAll) {
         payload.storeId = $("e-store").value;
       }
 
@@ -1093,7 +1077,6 @@
     };
     $("btn-close-edit").onclick = () => $("modal-edit").classList.add("hidden");
 
-    // 설정 모달 제어
     $("btn-settings").onclick = () => {
       renderSettingsModal();
       $("modal-settings").classList.remove("hidden");
@@ -1127,7 +1110,6 @@
       alert("공용 접속 코드가 변경되었습니다.");
     };
 
-    // 앱 시작
     async function init() {
       try {
         await signInAnonymously(auth);
