@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="매출 관리" />
+  <title>매장 매출 관리</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #191f28;
+      --sub: #6b7684;
+      --border: #e5e8eb;
+      --primary: #3182f6;
+      --primary-dark: #1b64da;
+      --danger: #f04452;
+      --danger-bg: #ffeeee;
+      --plus: #0ca678;
+      --plus-bg: #e6fcf5;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+    .container { max-width: 520px; margin: 0 auto; padding: 14px; }
+    .hidden { display: none !important; }
+
+    /* 공통 버튼/인풋 (아이폰 줌 방지 16px) */
+    input, select, button { font-family: inherit; font-size: 16px; }
+    input[type="text"], input[type="password"], input[type="tel"], select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s, transform .05s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-light { background: #f2f4f6; color: var(--text); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 9px; }
+
+    /* 로그인 / 대기 화면 */
+    .center-box {
+      max-width: 400px;
+      margin: 14vh auto 0;
+      background: var(--card);
+      border-radius: 22px;
+      padding: 28px 22px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.06);
+      text-align: center;
+    }
+    .center-box h1 { margin: 0 0 8px; font-size: 22px; }
+    .center-box p { margin: 0 0 20px; color: var(--sub); font-size: 14px; line-height: 1.5; }
+    .field-gap { margin-bottom: 12px; text-align: left; }
+    .field-gap label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; font-weight: 600; }
+    .error-msg { color: var(--danger); font-size: 13px; margin: 8px 0 0; min-height: 18px; }
+
+    /* 상단 헤더 & 탭 */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .top-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .role-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e8f3ff;
+      color: var(--primary);
+    }
+    .icon-btn {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 7px 11px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .badge-dot {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 5px;
+    }
+
+    .store-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .store-tabs::-webkit-scrollbar { display: none; }
+    .store-tab {
+      flex: 0 0 auto;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--sub);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .store-tab.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    /* 월 선택 & 대형 합산 카드 */
+    .summary-card {
+      background: linear-gradient(135deg, #1b64da, #3182f6);
+      color: #fff;
+      border-radius: 20px;
+      padding: 18px 20px 22px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 20px rgba(49,130,246,0.22);
+    }
+    .month-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .month-btn {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .month-label {
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+    .summary-sub { font-size: 13px; opacity: 0.85; margin-bottom: 4px; }
+    .summary-total { font-size: 32px; font-weight: 900; letter-spacing: -0.8px; line-height: 1.15; }
+    .summary-meta {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      opacity: 0.92;
+    }
+    .summary-chip {
+      background: rgba(255,255,255,0.16);
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+
+    /* 퀵 입력 카드 */
+    .quick-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+    .quick-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .quick-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
+    .quick-hint { font-size: 12px; color: var(--sub); }
+
+    .store-pick-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .store-pick-btn {
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--sub);
+      cursor: pointer;
+    }
+    .store-pick-btn.active {
+      border-color: var(--primary);
+      background: #e8f3ff;
+      color: var(--primary);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .input-box label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--sub);
+    }
+    .input-box label .minus-tag { color: var(--danger); }
+    .input-box label .plus-tag { color: var(--plus); }
+    .converted-preview {
+      font-size: 11px;
+      color: var(--primary);
+      min-height: 15px;
+      margin-top: 3px;
+      padding-left: 2px;
+      font-weight: 600;
+    }
+    .converted-preview.minus { color: var(--danger); }
+
+    .calc-bar {
+      margin: 12px 0 10px;
+      padding: 11px 14px;
+      background: #f8fafc;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .calc-bar span { font-size: 13px; color: var(--sub); font-weight: 700; }
+    .calc-bar strong { font-size: 19px; font-weight: 900; color: var(--text); }
+
+    /* 내역 카드 리스트 */
+    .list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 4px 2px 10px;
+      font-size: 13px;
+      color: var(--sub);
+      font-weight: 700;
+    }
+    .sale-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.035);
+    }
+    .sale-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .sale-name-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .sale-store-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #f2f4f6;
+      color: #4e5968;
+      flex-shrink: 0;
+    }
+    .sale-name {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sale-final { font-size: 18px; font-weight: 900; color: var(--primary); flex-shrink: 0; }
+    .sale-final.neg { color: var(--danger); }
+
+    .sale-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #f2f4f6;
+      color: #333d4b;
+    }
+    .pill.plus { background: var(--plus-bg); color: #087f5b; }
+    .pill.minus { background: var(--danger-bg); color: var(--danger); }
+
+    .sale-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      border-top: 1px solid #f2f4f6;
+      padding-top: 9px;
+    }
+    .empty-box {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--sub);
+      font-size: 14px;
+      background: var(--card);
+      border-radius: var(--radius);
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--card);
+      border-radius: 22px 22px 0 0;
+      padding: 20px 18px 28px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .modal-head h3 { margin: 0; font-size: 18px; font-weight: 800; }
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f2f4f6;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 6px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--sub);
+      cursor: pointer;
+    }
+    .seg-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .manage-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .manage-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .manage-row:last-child { margin-bottom: 0; }
+    .status-tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+    .status-pending { background: #fff4e6; color: #d9480f; }
+    .status-approved { background: var(--plus-bg); color: #087f5b; }
+  </style>
+</head>
+<body>
+
+  <!-- 로딩 -->
+  <div id="view-loading" class="center-box">
+    <h1>불러오는 중...</h1>
+    <p>서버와 연결하고 있습니다.</p>
+  </div>
+
+  <!-- 접속 코드 입력 화면 -->
+  <div id="view-login" class="center-box hidden">
+    <h1>매출 관리 접속</h1>
+    <p>본인 기기 이름과 공용 접속 코드를 입력하세요.<br />최초 접속 시 관리자 승인 후 바로 입장됩니다.</p>
+    <div class="field-gap">
+      <label for="login-alias">기기 별칭 (예: 김대표 아이폰, 당감점 직원)</label>
+      <input id="login-alias" type="text" placeholder="별칭 입력" autocomplete="off" />
+    </div>
+    <div class="field-gap">
+      <label for="login-code">공용 접속 코드</label>
+      <input id="login-code" type="tel" inputmode="numeric" maxlength="8" placeholder="예: 0000" autocomplete="off" />
+    </div>
+    <button id="btn-login" class="btn btn-primary">접속하기</button>
+    <div id="login-error" class="error-msg"></div>
+  </div>
+
+  <!-- 승인 대기 화면 -->
+  <div id="view-pending" class="center-box hidden">
+    <h1>관리자 승인 대기 중</h1>
+    <p>
+      <strong id="pending-alias"></strong> 기기가 등록되었습니다.<br />
+      관리자가 권한을 승인하면 이 화면이 자동으로 열립니다.
+    </p>
+    <button id="btn-reset-device" class="btn btn-light" style="width:100%;">다른 기기 이름으로 다시 요청</button>
+  </div>
+
+  <!-- 메인 앱 화면 -->
+  <div id="view-app" class="container hidden">
+    <div class="top-bar">
+      <div class="top-title">
+        <span>매출 관리</span>
+        <span id="role-badge" class="role-badge"></span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="btn-settings" class="icon-btn hidden">
+          ⚙️ 설정
+          <span id="pending-badge" class="badge-dot hidden">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 매장 탭 (전체 권한자만 표시) -->
+    <div id="store-tabs" class="store-tabs hidden"></div>
+
+    <!-- 월 이동 + 대형 합산 매출 -->
+    <div class="summary-card">
+      <div class="month-nav">
+        <button id="btn-prev-month" class="month-btn">‹</button>
+        <div id="month-label" class="month-label" title="누르면 이번 달로 이동"></div>
+        <button id="btn-next-month" class="month-btn">›</button>
+      </div>
+      <div id="summary-sub" class="summary-sub">최종 합산 매출</div>
+      <div id="summary-total" class="summary-total">0원</div>
+      <div id="summary-meta" class="summary-meta"></div>
+    </div>
+
+    <!-- 첫 화면 상시 퀵 입력칸 -->
+    <div class="quick-card">
+      <div class="quick-head">
+        <h2>빠른 매출 등록</h2>
+        <span class="quick-hint">35 → 35만원 / 350000 → 35만원</span>
+      </div>
+
+      <!-- 전체 합산 탭일 때만 매장 선택 버튼 노출 -->
+      <div id="quick-store-picker" class="store-pick-row hidden"></div>
+
+      <div class="input-box">
+        <label for="q-name">고객이름</label>
+        <input id="q-name" type="text" placeholder="고객 이름 입력" autocomplete="off" />
+      </div>
+
+      <div class="grid-2">
+        <div class="input-box">
+          <label for="q-margin"><span>마진</span><span class="plus-tag">+ 더하기</span></label>
+          <input id="q-margin" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+          <div id="p-margin" class="converted-preview"></div>
+        </div>
+        <div class="input-box">
+          <label for="q-used"><span>중고폰</span><span class="plus-tag">+ 더하기</span></label>
+          <input id="q-used" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+          <div id="p-used" class="converted-preview"></div>
+        </div>
+        <div class="input-box">
+          <label for="q-pre"><span>프리할부</span><span class="minus-tag">- 빼기</span></label>
+          <input id="q-pre" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+          <div id="p-pre" class="converted-preview minus"></div>
+        </div>
+        <div class="input-box">
+          <label for="q-remit"><span>요차송금</span><span class="minus-tag">- 빼기</span></label>
+          <input id="q-remit" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+          <div id="p-remit" class="converted-preview minus"></div>
+        </div>
+      </div>
+
+      <div class="calc-bar">
+        <span>예상 최종매출</span>
+        <strong id="q-final">0원</strong>
+      </div>
+      <button id="btn-add-sale" class="btn btn-primary">매출 등록</button>
+    </div>
+
+    <!-- 내역 카드 리스트 -->
+    <div class="list-header">
+      <span id="list-title">등록 내역</span>
+      <span id="list-count">0건</span>
+    </div>
+    <div id="sales-list"></div>
+  </div>
+
+  <!-- 수정 모달 -->
+  <div id="modal-edit" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>매출 내역 수정</h3>
+        <button id="btn-close-edit" class="btn btn-light btn-sm">닫기</button>
+      </div>
+      <div id="edit-store-wrap" class="field-gap hidden">
+        <label for="e-store">매장</label>
+        <select id="e-store"></select>
+      </div>
+      <div class="field-gap">
+        <label for="e-name">고객이름</label>
+        <input id="e-name" type="text" />
+      </div>
+      <div class="grid-2">
+        <div class="input-box">
+          <label for="e-margin"><span>마진</span><span class="plus-tag">+</span></label>
+          <input id="e-margin" type="text" inputmode="decimal" />
+          <div id="ep-margin" class="converted-preview"></div>
+        </div>
+        <div class="input-box">
+          <label for="e-used"><span>중고폰</span><span class="plus-tag">+</span></label>
+          <input id="e-used" type="text" inputmode="decimal" />
+          <div id="ep-used" class="converted-preview"></div>
+        </div>
+        <div class="input-box">
+          <label for="e-pre"><span>프리할부</span><span class="minus-tag">-</span></label>
+          <input id="e-pre" type="text" inputmode="decimal" />
+          <div id="ep-pre" class="converted-preview minus"></div>
+        </div>
+        <div class="input-box">
+          <label for="e-remit"><span>요차송금</span><span class="minus-tag">-</span></label>
+          <input id="e-remit" type="text" inputmode="decimal" />
+          <div id="ep-remit" class="converted-preview minus"></div>
+        </div>
+      </div>
+      <div class="calc-bar">
+        <span>최종매출</span>
+        <strong id="e-final">0원</strong>
+      </div>
+      <button id="btn-save-edit" class="btn btn-primary">수정 저장</button>
+    </div>
+  </div>
+
+  <!-- 관리자 설정 모달 -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>관리자 설정</h3>
+        <button id="btn-close-settings" class="btn btn-light btn-sm">닫기</button>
+      </div>
+      <div class="seg-tabs">
+        <button class="seg-btn active" data-tab="devices">기기 승인/관리</button>
+        <button class="seg-btn" data-tab="stores">매장 관리</button>
+        <button class="seg-btn" data-tab="code">공용 코드</button>
+      </div>
+
+      <!-- 탭1: 기기 승인/관리 -->
+      <div id="tab-devices"></div>
+
+      <!-- 탭2: 매장 관리 -->
+      <div id="tab-stores" class="hidden">
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <input id="new-store-name" type="text" placeholder="새 매장 이름 (예: 서면점)" />
+          <button id="btn-add-store" class="btn btn-primary" style="width:auto; white-space:nowrap;">추가</button>
+        </div>
+        <div id="stores-manage-list"></div>
+      </div>
+
+      <!-- 탭3: 공용 코드 변경 -->
+      <div id="tab-code" class="hidden">
+        <div class="field-gap">
+          <label for="set-access-code">새 공용 접속 코드 (숫자 4~8자리)</label>
+          <input id="set-access-code" type="tel" inputmode="numeric" maxlength="8" />
+        </div>
+        <button id="btn-save-code" class="btn btn-primary">접속 코드 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, query, where, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // 사용자 Firebase 설정값
+    const firebaseConfig = {
+      apiKey: "AIzaSyDhk2YhaProL0ny3YtyjvL56b25iifIFls",
+      authDomain: "data-6204a.firebaseapp.com",
+      projectId: "data-6204a",
+      storageBucket: "data-6204a.firebasestorage.app",
+      messagingSenderId: "171654729590",
+      appId: "1:171654729590:web:4fd660dd23546ebb32b457",
+      measurementId: "G-LKTKS9X7XX"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const DEFAULT_CODE = "0000";
+    const DEFAULT_STORES = [
+      { id: "store_danggam", name: "당감점" },
+      { id: "store_sasang", name: "사상점" }
+    ];
+
+    // 기기 고유 ID (브라우저 유지)
+    let deviceId = localStorage.getItem("sales_device_id");
+    if (!deviceId) {
+      deviceId = "dev_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      localStorage.setItem("sales_device_id", deviceId);
+    }
+
+    // 상태
+    let configData = { accessCode: DEFAULT_CODE, stores: DEFAULT_STORES };
+    let currentDevice = null;
+    let allDevices = [];
+    let allSales = [];
+    let selectedStoreId = "ALL"; // ALL or storeId
+    let quickStoreId = DEFAULT_STORES[0].id;
+    let editingSaleId = null;
+
+    const now = new Date();
+    let currentYear = now.getFullYear();
+    let currentMonth = now.getMonth() + 1;
+
+    const $ = (id) => document.getElementById(id);
+
+    // 금액 혼용 파싱 (1000 미만은 만원 단위, 1000 이상은 원 단위)
+    function parseAmount(val) {
+      const cleaned = String(val || "").replace(/,/g, "").trim();
+      if (!cleaned) return 0;
+      const num = parseFloat(cleaned);
+      if (isNaN(num) || num < 0) return 0;
+      return num < 1000 ? Math.round(num * 10000) : Math.round(num);
+    }
+    function formatWon(n) {
+      return Number(n || 0).toLocaleString("ko-KR") + "원";
+    }
+    function formatMonthKey(y, m) {
+      return `${y}-${String(m).padStart(2, "0")}`;
+    }
+    function getStoreName(id) {
+      const found = configData.stores.find((s) => s.id === id);
+      return found ? found.name : "기타";
+    }
+
+    function showView(viewId) {
+      ["view-loading", "view-login", "view-pending", "view-app"].forEach((id) => {
+        $(id).classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    // 초기 Config 보장
+    async function ensureConfig() {
+      const ref = doc(db, "settings", "main");
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, { accessCode: DEFAULT_CODE, stores: DEFAULT_STORES });
+      }
+    }
+
+    // 퀵 입력 미리보기 업데이트
+    function updateQuickPreview() {
+      const fields = [
+        ["q-margin", "p-margin", false],
+        ["q-used", "p-used", false],
+        ["q-pre", "p-pre", true],
+        ["q-remit", "p-remit", true]
+      ];
+      let vals = {};
+      fields.forEach(([inId, prevId, isMinus]) => {
+        const raw = $(inId).value.trim();
+        const won = parseAmount(raw);
+        vals[inId] = won;
+        $(prevId).textContent = raw ? (isMinus ? `- ${formatWon(won)}` : `+ ${formatWon(won)}`) : "";
+      });
+      const finalAmt = vals["q-margin"] + vals["q-used"] - vals["q-pre"] - vals["q-remit"];
+      $("q-final").textContent = formatWon(finalAmt);
+      $("q-final").style.color = finalAmt < 0 ? "var(--danger)" : "var(--text)";
+    }
+
+    // 수정 모달 미리보기 업데이트
+    function updateEditPreview() {
+      const fields = [
+        ["e-margin", "ep-margin", false],
+        ["e-used", "ep-used", false],
+        ["e-pre", "ep-pre", true],
+        ["e-remit", "ep-remit", true]
+      ];
+      let vals = {};
+      fields.forEach(([inId, prevId, isMinus]) => {
+        const raw = $(inId).value.trim();
+        const won = parseAmount(raw);
+        vals[inId] = won;
+        $(prevId).textContent = raw ? (isMinus ? `- ${formatWon(won)}` : `+ ${formatWon(won)}`) : "";
+      });
+      const finalAmt = vals["e-margin"] + vals["e-used"] - vals["e-pre"] - vals["e-remit"];
+      $("e-final").textContent = formatWon(finalAmt);
+      $("e-final").style.color = finalAmt < 0 ? "var(--danger)" : "var(--text)";
+    }
+
+    // 화면 전체 렌더링
+    function renderApp() {
+      if (!currentDevice || currentDevice.status !== "approved") return;
+
+      const isAdmin = currentDevice.role === "admin";
+      $("role-badge").textContent = isAdmin ? "전체 관리자" : getStoreName(currentDevice.storeId);
+      $("btn-settings").classList.toggle("hidden", !isAdmin);
+
+      // 대기 기기 배지
+      const pendingCount = allDevices.filter((d) => d.status === "pending").length;
+      $("pending-badge").textContent = pendingCount;
+      $("pending-badge").classList.toggle("hidden", pendingCount === 0);
+
+      // 권한에 따른 선택 매장 보정
+      if (!isAdmin) {
+        selectedStoreId = currentDevice.storeId;
+        quickStoreId = currentDevice.storeId;
+      } else {
+        if (selectedStoreId !== "ALL" && !configData.stores.some((s) => s.id === selectedStoreId)) {
+          selectedStoreId = "ALL";
+        }
+        if (!configData.stores.some((s) => s.id === quickStoreId) && configData.stores.length > 0) {
+          quickStoreId = configData.stores[0].id;
+        }
+      }
+
+      // 매장 탭 렌더링 (관리자 전용)
+      const tabsEl = $("store-tabs");
+      tabsEl.classList.toggle("hidden", !isAdmin);
+      if (isAdmin) {
+        tabsEl.innerHTML = "";
+        const tabItems = [{ id: "ALL", name: "전체 합산" }, ...configData.stores];
+        tabItems.forEach((t) => {
+          const btn = document.createElement("button");
+          btn.className = "store-tab" + (selectedStoreId === t.id ? " active" : "");
+          btn.textContent = t.name;
+          btn.onclick = () => {
+            selectedStoreId = t.id;
+            if (t.id !== "ALL") quickStoreId = t.id;
+            renderApp();
+          };
+          tabsEl.appendChild(btn);
+        });
+      }
+
+      // 퀵 입력 매장 선택기 (관리자 + 전체 합산 탭일 때만)
+      const pickerEl = $("quick-store-picker");
+      const showPicker = isAdmin && selectedStoreId === "ALL";
+      pickerEl.classList.toggle("hidden", !showPicker);
+      if (showPicker) {
+        pickerEl.innerHTML = "";
+        configData.stores.forEach((s) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "store-pick-btn" + (quickStoreId === s.id ? " active" : "");
+          btn.textContent = s.name;
+          btn.onclick = () => {
+            quickStoreId = s.id;
+            renderApp();
+          };
+          pickerEl.appendChild(btn);
+        });
+      }
+
+      // 월 표시
+      $("month-label").textContent = `${currentYear}년 ${currentMonth}월`;
+      const monthKey = formatMonthKey(currentYear, currentMonth);
+
+      // 필터링된 매출
+      const filtered = allSales
+        .filter((s) => s.monthKey === monthKey)
+        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId))
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+      const totalSum = filtered.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
+      $("summary-sub").textContent = `${targetName} 최종 합산 매출`;
+      $("summary-total").textContent = formatWon(totalSum);
+
+      // 전체 탭일 때 매장별 소계 칩 표시
+      const metaEl = $("summary-meta");
+      metaEl.innerHTML = `<span class="summary-chip">총 ${filtered.length}건</span>`;
+      if (isAdmin && selectedStoreId === "ALL") {
+        configData.stores.forEach((st) => {
+          const stSum = filtered
+            .filter((s) => s.storeId === st.id)
+            .reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+          metaEl.innerHTML += `<span class="summary-chip">${st.name} ${formatWon(stSum)}</span>`;
+        });
+      }
+
+      // 리스트 렌더링
+      $("list-title").textContent = `${targetName} 내역`;
+      $("list-count").textContent = `${filtered.length}건`;
+      const listEl = $("sales-list");
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-box">이번 달 등록된 매출이 없습니다.</div>`;
+      } else {
+        listEl.innerHTML = "";
+        filtered.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "sale-card";
+
+          const badges = [];
+          if (item.margin) badges.push(`<span class="pill plus">마진 +${formatWon(item.margin)}</span>`);
+          if (item.usedPhone) badges.push(`<span class="pill plus">중고폰 +${formatWon(item.usedPhone)}</span>`);
+          if (item.preInstallment) badges.push(`<span class="pill minus">프리할부 -${formatWon(item.preInstallment)}</span>`);
+          if (item.remittance) badges.push(`<span class="pill minus">요차송금 -${formatWon(item.remittance)}</span>`);
+
+          card.innerHTML = `
+            <div class="sale-top">
+              <div class="sale-name-wrap">
+                ${selectedStoreId === "ALL" ? `<span class="sale-store-tag">${getStoreName(item.storeId)}</span>` : ""}
+                <span class="sale-name"></span>
+              </div>
+              <span class="sale-final ${item.finalAmount < 0 ? "neg" : ""}">${formatWon(item.finalAmount)}</span>
+            </div>
+            <div class="sale-badges">${badges.join("") || '<span class="pill">세부 금액 없음</span>'}</div>
+            <div class="sale-actions">
+              <button class="btn btn-light btn-sm btn-edit">수정</button>
+              <button class="btn btn-danger btn-sm btn-del">삭제</button>
+            </div>
+          `;
+          card.querySelector(".sale-name").textContent = item.customerName || "이름 없음";
+          card.querySelector(".btn-edit").onclick = () => openEditModal(item);
+          card.querySelector(".btn-del").onclick = async () => {
+            if (confirm(`'${item.customerName}' 내역을 삭제할까요?`)) {
+              await deleteDoc(doc(db, "sales", item.id));
+            }
+          };
+          listEl.appendChild(card);
+        });
+      }
+
+      if (!$("modal-settings").classList.contains("hidden")) {
+        renderSettingsModal();
+      }
+    }
+
+    // 수정 모달 열기
+    function openEditModal(item) {
+      editingSaleId = item.id;
+      const isAdmin = currentDevice.role === "admin";
+      $("edit-store-wrap").classList.toggle("hidden", !isAdmin);
+      if (isAdmin) {
+        $("e-store").innerHTML = configData.stores
+          .map((s) => `<option value="${s.id}" ${s.id === item.storeId ? "selected" : ""}>${s.name}</option>`)
+          .join("");
+      }
+      $("e-name").value = item.customerName || "";
+      $("e-margin").value = item.margin || "";
+      $("e-used").value = item.usedPhone || "";
+      $("e-pre").value = item.preInstallment || "";
+      $("e-remit").value = item.remittance || "";
+      updateEditPreview();
+      $("modal-edit").classList.remove("hidden");
+    }
+
+    // 관리자 설정 모달 렌더링
+    function renderSettingsModal() {
+      // 1) 기기 목록
+      const devEl = $("tab-devices");
+      const sorted = [...allDevices].sort((a, b) => (a.status === "pending" ? -1 : 1));
+      if (sorted.length === 0) {
+        devEl.innerHTML = `<div class="empty-box">등록된 기기가 없습니다.</div>`;
+      } else {
+        devEl.innerHTML = "";
+        sorted.forEach((d) => {
+          const box = document.createElement("div");
+          box.className = "manage-item";
+          const isMe = d.id === deviceId;
+          const options = [
+            `<option value="ADMIN" ${d.role === "admin" ? "selected" : ""}>전체 권한 (관리자)</option>`,
+            ...configData.stores.map(
+              (s) => `<option value="${s.id}" ${d.role === "staff" && d.storeId === s.id ? "selected" : ""}>${s.name} 전용</option>`
+            )
+          ].join("");
+
+          box.innerHTML = `
+            <div class="manage-row">
+              <strong>${d.alias || "이름 없음"} ${isMe ? "(내 기기)" : ""}</strong>
+              <span class="status-tag ${d.status === "pending" ? "status-pending" : "status-approved"}">
+                ${d.status === "pending" ? "승인 대기" : "승인됨"}
+              </span>
+            </div>
+            <div class="manage-row">
+              <select class="dev-perm-select" ${isMe ? "disabled" : ""}>${options}</select>
+              ${!isMe ? `<button class="btn btn-primary btn-sm btn-dev-save" style="width:auto; white-space:nowrap;">${d.status === "pending" ? "승인" : "변경"}</button>` : ""}
+              ${!isMe ? `<button class="btn btn-danger btn-sm btn-dev-del" style="width:auto; white-space:nowrap;">차단</button>` : ""}
+            </div>
+          `;
+          if (!isMe) {
+            box.querySelector(".btn-dev-save").onclick = async () => {
+              const val = box.querySelector(".dev-perm-select").value;
+              await updateDoc(doc(db, "devices", d.id), {
+                status: "approved",
+                role: val === "ADMIN" ? "admin" : "staff",
+                storeId: val === "ADMIN" ? null : val
+              });
+            };
+            box.querySelector(".btn-dev-del").onclick = async () => {
+              if (confirm(`'${d.alias}' 기기를 삭제(차단)할까요?`)) {
+                await deleteDoc(doc(db, "devices", d.id));
+              }
+            };
+          }
+          devEl.appendChild(box);
+        });
+      }
+
+      // 2) 매장 목록
+      const stEl = $("stores-manage-list");
+      stEl.innerHTML = "";
+      configData.stores.forEach((s) => {
+        const box = document.createElement("div");
+        box.className = "manage-item";
+        box.innerHTML = `
+          <div class="manage-row">
+            <strong>${s.name}</strong>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-light btn-sm btn-rename">이름 변경</button>
+              <button class="btn btn-danger btn-sm btn-remove">삭제</button>
+            </div>
+          </div>
+        `;
+        box.querySelector(".btn-rename").onclick = async () => {
+          const next = prompt("새 매장 이름을 입력하세요.", s.name);
+          if (!next || !next.trim()) return;
+          const updated = configData.stores.map((item) =>
+            item.id === s.id ? { ...item, name: next.trim() } : item
+          );
+          await updateDoc(doc(db, "settings", "main"), { stores: updated });
+        };
+        box.querySelector(".btn-remove").onclick = async () => {
+          if (configData.stores.length <= 1) return alert("최소 1개 이상의 매장이 필요합니다.");
+          if (!confirm(`'${s.name}' 매장을 목록에서 삭제할까요?`)) return;
+          const updated = configData.stores.filter((item) => item.id !== s.id);
+          await updateDoc(doc(db, "settings", "main"), { stores: updated });
+        };
+        stEl.appendChild(box);
+      });
+
+      // 3) 공용 코드
+      $("set-access-code").value = configData.accessCode || DEFAULT_CODE;
+    }
+
+    // 이벤트 연결
+    ["q-margin", "q-used", "q-pre", "q-remit"].forEach((id) => $(id).addEventListener("input", updateQuickPreview));
+    ["e-margin", "e-used", "e-pre", "e-remit"].forEach((id) => $(id).addEventListener("input", updateEditPreview));
+
+    $("btn-prev-month").onclick = () => {
+      currentMonth--;
+      if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+      renderApp();
+    };
+    $("btn-next-month").onclick = () => {
+      currentMonth++;
+      if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+      renderApp();
+    };
+    $("month-label").onclick = () => {
+      const t = new Date();
+      currentYear = t.getFullYear();
+      currentMonth = t.getMonth() + 1;
+      renderApp();
+    };
+
+    // 로그인 처리
+    $("btn-login").onclick = async () => {
+      const alias = $("login-alias").value.trim();
+      const code = $("login-code").value.trim();
+      $("login-error").textContent = "";
+
+      if (!alias) { $("login-error").textContent = "기기 별칭을 입력해 주세요."; return; }
+      if (code !== String(configData.accessCode || DEFAULT_CODE)) {
+        $("login-error").textContent = "접속 코드가 일치하지 않습니다.";
+        return;
+      }
+
+      // 최초 접속 기기인지 확인
+      const existingSnap = await getDocs(collection(db, "devices"));
+      const isFirstDevice = existingSnap.empty;
+
+      await setDoc(doc(db, "devices", deviceId), {
+        alias,
+        status: isFirstDevice ? "approved" : "pending",
+        role: isFirstDevice ? "admin" : "staff",
+        storeId: isFirstDevice ? null : (configData.stores[0]?.id || "store_danggam"),
+        createdAt: serverTimestamp()
+      });
+    };
+
+    $("btn-reset-device").onclick = async () => {
+      await deleteDoc(doc(db, "devices", deviceId));
+    };
+
+    // 매출 등록
+    $("btn-add-sale").onclick = async () => {
+      const customerName = $("q-name").value.trim();
+      if (!customerName) { alert("고객이름을 입력해 주세요."); $("q-name").focus(); return; }
+
+      const margin = parseAmount($("q-margin").value);
+      const usedPhone = parseAmount($("q-used").value);
+      const preInstallment = parseAmount($("q-pre").value);
+      const remittance = parseAmount($("q-remit").value);
+      const finalAmount = margin + usedPhone - preInstallment - remittance;
+
+      const targetStoreId = currentDevice.role === "admin"
+        ? (selectedStoreId === "ALL" ? quickStoreId : selectedStoreId)
+        : currentDevice.storeId;
+
+      await addDoc(collection(db, "sales"), {
+        storeId: targetStoreId,
+        monthKey: formatMonthKey(currentYear, currentMonth),
+        customerName,
+        margin,
+        usedPhone,
+        preInstallment,
+        remittance,
+        finalAmount,
+        createdAtMs: Date.now()
+      });
+
+      ["q-name", "q-margin", "q-used", "q-pre", "q-remit"].forEach((id) => ($(id).value = ""));
+      updateQuickPreview();
+    };
+
+    // 수정 저장
+    $("btn-save-edit").onclick = async () => {
+      if (!editingSaleId) return;
+      const customerName = $("e-name").value.trim();
+      if (!customerName) { alert("고객이름을 입력해 주세요."); return; }
+
+      const margin = parseAmount($("e-margin").value);
+      const usedPhone = parseAmount($("e-used").value);
+      const preInstallment = parseAmount($("e-pre").value);
+      const remittance = parseAmount($("e-remit").value);
+      const finalAmount = margin + usedPhone - preInstallment - remittance;
+
+      const payload = { customerName, margin, usedPhone, preInstallment, remittance, finalAmount };
+      if (currentDevice.role === "admin") {
+        payload.storeId = $("e-store").value;
+      }
+
+      await updateDoc(doc(db, "sales", editingSaleId), payload);
+      $("modal-edit").classList.add("hidden");
+      editingSaleId = null;
+    };
+    $("btn-close-edit").onclick = () => $("modal-edit").classList.add("hidden");
+
+    // 설정 모달 제어
+    $("btn-settings").onclick = () => {
+      renderSettingsModal();
+      $("modal-settings").classList.remove("hidden");
+    };
+    $("btn-close-settings").onclick = () => $("modal-settings").classList.add("hidden");
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        ["devices", "stores", "code"].forEach((t) => {
+          $("tab-" + t).classList.toggle("hidden", t !== tab);
+        });
+      };
+    });
+
+    $("btn-add-store").onclick = async () => {
+      const name = $("new-store-name").value.trim();
+      if (!name) return;
+      const newStore = { id: "store_" + Date.now().toString(36), name };
+      await updateDoc(doc(db, "settings", "main"), {
+        stores: [...configData.stores, newStore]
+      });
+      $("new-store-name").value = "";
+    };
+
+    $("btn-save-code").onclick = async () => {
+      const code = $("set-access-code").value.trim();
+      if (code.length < 4) return alert("코드는 4자리 이상으로 입력해 주세요.");
+      await updateDoc(doc(db, "settings", "main"), { accessCode: code });
+      alert("공용 접속 코드가 변경되었습니다.");
+    };
+
+    // 앱 시작
+    async function init() {
+      try {
+        await signInAnonymously(auth);
+        await ensureConfig();
+
+        onSnapshot(doc(db, "settings", "main"), (snap) => {
+          if (snap.exists()) {
+            configData = snap.data();
+            if (!configData.stores || configData.stores.length === 0) {
+              configData.stores = DEFAULT_STORES;
+            }
+            renderApp();
+          }
+        });
+
+        onSnapshot(collection(db, "devices"), (snap) => {
+          allDevices = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const me = allDevices.find((d) => d.id === deviceId);
+          currentDevice = me || null;
+
+          if (!me) {
+            showView("view-login");
+          } else if (me.status === "pending") {
+            $("pending-alias").textContent = me.alias;
+            showView("view-pending");
+          } else {
+            showView("view-app");
+            renderApp();
+          }
+        });
+
+        onSnapshot(collection(db, "sales"), (snap) => {
+          allSales = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderApp();
+        });
+      } catch (err) {
+        alert("연결 오류: " + err.message);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
