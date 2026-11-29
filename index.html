@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="매출 관리" />
   <title>매장 매출 관리</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -35,7 +36,7 @@
 
     /* 공통 버튼/인풋 (아이폰 줌 방지 16px) */
     input, select, button { font-family: inherit; font-size: 16px; }
-    input[type="text"], input[type="password"], input[type="tel"], select {
+    input[type="text"], input[type="password"], input[type="tel"], input[type="month"], select {
       width: 100%;
       padding: 12px 14px;
       border: 1.5px solid var(--border);
@@ -55,6 +56,7 @@
       transition: opacity .15s, transform .05s;
     }
     .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; width: 100%; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-light { background: #f2f4f6; color: var(--text); }
@@ -377,8 +379,8 @@
     .modal-head h3 { margin: 0; font-size: 18px; font-weight: 800; }
     .seg-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
       background: #f2f4f6;
       padding: 4px;
       border-radius: 12px;
@@ -387,12 +389,13 @@
     .seg-btn {
       border: none;
       background: transparent;
-      padding: 8px 6px;
+      padding: 8px 4px;
       border-radius: 9px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--sub);
       cursor: pointer;
+      white-space: nowrap;
     }
     .seg-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     .manage-item {
@@ -417,6 +420,45 @@
     }
     .status-pending { background: #fff4e6; color: #d9480f; }
     .status-approved { background: var(--plus-bg); color: #087f5b; }
+
+    /* 엑셀 업로드 박스 */
+    .file-drop {
+      display: block;
+      border: 2px dashed #cbd5e1;
+      border-radius: 14px;
+      padding: 18px 14px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    .file-drop strong { display: block; font-size: 14px; color: var(--primary); margin-bottom: 4px; }
+    .file-drop span { font-size: 12px; color: var(--sub); }
+    .excel-preview-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .excel-warn {
+      background: #fff4e6;
+      color: #d9480f;
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .preview-mini-list {
+      margin: 8px 0 0;
+      padding: 8px 0 0;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--sub);
+      line-height: 1.6;
+    }
   </style>
 </head>
 <body>
@@ -589,9 +631,10 @@
         <button id="btn-close-settings" class="btn btn-light btn-sm">닫기</button>
       </div>
       <div class="seg-tabs">
-        <button class="seg-btn active" data-tab="devices">기기 승인/관리</button>
+        <button class="seg-btn active" data-tab="devices">기기 관리</button>
         <button class="seg-btn" data-tab="stores">매장 관리</button>
         <button class="seg-btn" data-tab="code">공용 코드</button>
+        <button class="seg-btn" data-tab="excel">엑셀 올리기</button>
       </div>
 
       <!-- 탭1: 기기 승인/관리 -->
@@ -614,6 +657,31 @@
         </div>
         <button id="btn-save-code" class="btn btn-primary">접속 코드 저장</button>
       </div>
+
+      <!-- 탭4: 엑셀 일괄 업로드 -->
+      <div id="tab-excel" class="hidden">
+        <label class="file-drop" for="excel-file-input">
+          <strong>📂 엑셀 파일 선택 (.xlsx)</strong>
+          <span id="excel-file-name">원드라이브에서 저장한 매출 엑셀을 선택하세요</span>
+        </label>
+        <input id="excel-file-input" type="file" accept=".xlsx,.xls" class="hidden" />
+
+        <div class="grid-2" style="margin-top:0; margin-bottom:12px;">
+          <div class="field-gap" style="margin-bottom:0;">
+            <label for="excel-store">저장할 매장</label>
+            <select id="excel-store"></select>
+          </div>
+          <div class="field-gap" style="margin-bottom:0;">
+            <label for="excel-month">저장할 연·월</label>
+            <input id="excel-month" type="month" />
+          </div>
+        </div>
+
+        <div id="excel-warn" class="excel-warn hidden"></div>
+        <div id="excel-preview" class="excel-preview-box hidden"></div>
+
+        <button id="btn-upload-excel" class="btn btn-primary" disabled>엑셀 내역 일괄 등록</button>
+      </div>
     </div>
   </div>
 
@@ -622,7 +690,7 @@
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-      onSnapshot, serverTimestamp
+      onSnapshot, serverTimestamp, writeBatch
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -658,6 +726,7 @@
     let selectedStoreId = "ALL";
     let quickStoreId = DEFAULT_STORES[0].id;
     let editingSaleId = null;
+    let parsedExcelRows = [];
 
     const now = new Date();
     let currentYear = now.getFullYear();
@@ -671,6 +740,13 @@
       const num = parseFloat(cleaned);
       if (isNaN(num) || num < 0) return 0;
       return num < 1000 ? Math.round(num * 10000) : Math.round(num);
+    }
+    function parseExcelNumber(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      if (typeof val === "number") return isNaN(val) ? 0 : Math.round(val);
+      const cleaned = String(val).replace(/,/g, "").trim();
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : Math.round(num);
     }
     function formatWon(n) {
       return Number(n || 0).toLocaleString("ko-KR") + "원";
@@ -889,6 +965,20 @@
       $("modal-edit").classList.remove("hidden");
     }
 
+    function updateExcelDuplicateWarn() {
+      const storeId = $("excel-store").value;
+      const monthKey = $("excel-month").value;
+      const warnEl = $("excel-warn");
+      if (!storeId || !monthKey) { warnEl.classList.add("hidden"); return; }
+      const existingCount = allSales.filter((s) => s.storeId === storeId && s.monthKey === monthKey).length;
+      if (existingCount > 0) {
+        warnEl.textContent = `⚠️ 참고: ${getStoreName(storeId)} ${monthKey}에 이미 ${existingCount}건이 등록되어 있습니다. 중복 등록에 주의하세요.`;
+        warnEl.classList.remove("hidden");
+      } else {
+        warnEl.classList.add("hidden");
+      }
+    }
+
     function renderSettingsModal() {
       const devEl = $("tab-devices");
       const sorted = [...allDevices].sort((a, b) => (a.status === "pending" ? -1 : 1));
@@ -974,7 +1064,193 @@
       });
 
       $("set-access-code").value = configData.accessCode || DEFAULT_CODE;
+
+      // 엑셀 매장 목록 동기화
+      const prevStore = $("excel-store").value;
+      $("excel-store").innerHTML = configData.stores
+        .map((s) => `<option value="${s.id}">${s.name}</option>`)
+        .join("");
+      if (prevStore && configData.stores.some((s) => s.id === prevStore)) {
+        $("excel-store").value = prevStore;
+      }
+      if (!$("excel-month").value) {
+        $("excel-month").value = formatMonthKey(currentYear, currentMonth);
+      }
+      updateExcelDuplicateWarn();
     }
+
+    // 엑셀 파일 파싱
+    $("excel-file-input").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      $("excel-file-name").textContent = file.name;
+      parsedExcelRows = [];
+      $("btn-upload-excel").disabled = true;
+      $("excel-preview").classList.add("hidden");
+
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+
+        // 1) 파일명에서 연·월 자동 추출 (예: 2026년 11월)
+        const ymMatch = file.name.match(/(20\d{2})\s*[년.\-_]\s*(\d{1,2})/);
+        if (ymMatch) {
+          $("excel-month").value = formatMonthKey(parseInt(ymMatch[1], 10), parseInt(ymMatch[2], 10));
+        }
+
+        // 2) 시트 내용 또는 파일명에서 매장명 자동 감지
+        let detectedStoreId = null;
+        for (const st of configData.stores) {
+          if (file.name.includes(st.name)) { detectedStoreId = st.id; break; }
+        }
+        if (!detectedStoreId) {
+          const summarySheetName = wb.SheetNames.find((n) => n.includes("통합")) || wb.SheetNames[0];
+          const summaryRows = XLSX.utils.sheet_to_json(wb.Sheets[summarySheetName], { header: 1, defval: "" });
+          const flatText = summaryRows.flat().join(" ");
+          for (const st of configData.stores) {
+            if (flatText.includes(st.name)) { detectedStoreId = st.id; break; }
+          }
+        }
+        if (detectedStoreId) $("excel-store").value = detectedStoreId;
+
+        // 3) '마진입력' 시트 우선 탐색
+        const targetSheetName = wb.SheetNames.find((n) => n.replace(/\s/g, "").includes("마진입력"))
+          || wb.SheetNames.find((n) => n.includes("마진"))
+          || wb.SheetNames[0];
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[targetSheetName], { header: 1, defval: null });
+
+        // 4) 헤더 행 자동 탐색 ('고객명'과 '마진'이 있는 행)
+        let headerIdx = -1;
+        let colMap = { name: -1, margin: -1, used: -1, pre: -1, remit: -1 };
+        for (let r = 0; r < Math.min(rows.length, 20); r++) {
+          const row = rows[r] || [];
+          const normalized = row.map((c) => String(c || "").replace(/\s/g, ""));
+          const nIdx = normalized.findIndex((t) => t === "고객명" || t === "고객이름");
+          const mIdx = normalized.findIndex((t) => t === "마진");
+          if (nIdx !== -1 && mIdx !== -1) {
+            headerIdx = r;
+            colMap.name = nIdx;
+            colMap.margin = mIdx;
+            colMap.used = normalized.findIndex((t) => t.includes("중고폰"));
+            colMap.pre = normalized.findIndex((t) => t.includes("프리할부"));
+            colMap.remit = normalized.findIndex((t) => t.includes("요차") || t.includes("송금"));
+            break;
+          }
+        }
+
+        if (headerIdx === -1) {
+          alert(`'${targetSheetName}' 시트에서 '고객명', '마진' 제목 줄을 찾지 못했습니다.`);
+          return;
+        }
+
+        // 5) 데이터 행 추출
+        for (let r = headerIdx + 1; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const rawName = row[colMap.name];
+          const customerName = rawName !== null && rawName !== undefined ? String(rawName).trim() : "";
+          const margin = colMap.margin !== -1 ? parseExcelNumber(row[colMap.margin]) : 0;
+          const usedPhone = colMap.used !== -1 ? parseExcelNumber(row[colMap.used]) : 0;
+          const preInstallment = colMap.pre !== -1 ? Math.abs(parseExcelNumber(row[colMap.pre])) : 0;
+          const remittance = colMap.remit !== -1 ? Math.abs(parseExcelNumber(row[colMap.remit])) : 0;
+
+          if (!customerName && margin === 0 && usedPhone === 0 && preInstallment === 0 && remittance === 0) {
+            continue;
+          }
+          const finalAmount = margin + usedPhone - preInstallment - remittance;
+          parsedExcelRows.push({
+            customerName: customerName || "이름 없음",
+            margin,
+            usedPhone,
+            preInstallment,
+            remittance,
+            finalAmount
+          });
+        }
+
+        if (parsedExcelRows.length === 0) {
+          alert("불러올 매출 데이터가 없습니다.");
+          return;
+        }
+
+        const totalFinal = parsedExcelRows.reduce((acc, item) => acc + item.finalAmount, 0);
+        const sampleHtml = parsedExcelRows.slice(0, 4).map(
+          (item) => `• ${item.customerName}: <strong>${formatWon(item.finalAmount)}</strong>`
+        ).join("<br/>");
+
+        $("excel-preview").innerHTML = `
+          <div><strong>시트:</strong> ${targetSheetName} · <strong>추출 건수:</strong> ${parsedExcelRows.length}건</div>
+          <div style="margin-top:4px;"><strong>합산 최종매출:</strong> <span style="color:var(--primary); font-weight:800;">${formatWon(totalFinal)}</span></div>
+          <div class="preview-mini-list">${sampleHtml}${parsedExcelRows.length > 4 ? `<br/>...외 ${parsedExcelRows.length - 4}건` : ""}</div>
+        `;
+        $("excel-preview").classList.remove("hidden");
+        $("btn-upload-excel").disabled = false;
+        updateExcelDuplicateWarn();
+      } catch (err) {
+        alert("엑셀 파일을 읽는 중 오류가 발생했습니다: " + err.message);
+      }
+    });
+
+    $("excel-store").addEventListener("change", updateExcelDuplicateWarn);
+    $("excel-month").addEventListener("change", updateExcelDuplicateWarn);
+
+    // 엑셀 데이터 Firestore 일괄 등록
+    $("btn-upload-excel").onclick = async () => {
+      if (parsedExcelRows.length === 0) return;
+      const storeId = $("excel-store").value;
+      const monthKey = $("excel-month").value;
+      if (!storeId || !monthKey) return alert("저정할 매장과 연·월을 선택해 주세요.");
+
+      const ok = confirm(
+        `[${getStoreName(storeId)} / ${monthKey}]에 총 ${parsedExcelRows.length}건을 일괄 등록할까요?`
+      );
+      if (!ok) return;
+
+      const btn = $("btn-upload-excel");
+      btn.disabled = true;
+      btn.textContent = "등록 중...";
+
+      try {
+        const baseTime = Date.now();
+        const chunkSize = 400;
+        for (let i = 0; i < parsedExcelRows.length; i += chunkSize) {
+          const batch = writeBatch(db);
+          const slice = parsedExcelRows.slice(i, i + chunkSize);
+          slice.forEach((item, idx) => {
+            const ref = doc(collection(db, "sales"));
+            batch.set(ref, {
+              storeId,
+              monthKey,
+              customerName: item.customerName,
+              margin: item.margin,
+              usedPhone: item.usedPhone,
+              preInstallment: item.preInstallment,
+              remittance: item.remittance,
+              finalAmount: item.finalAmount,
+              createdAtMs: baseTime + i + idx
+            });
+          });
+          await batch.commit();
+        }
+
+        alert(`${getStoreName(storeId)} ${monthKey} 매출 ${parsedExcelRows.length}건이 등록되었습니다!`);
+
+        // 등록한 월로 화면 자동 이동
+        const [y, m] = monthKey.split("-").map(Number);
+        currentYear = y;
+        currentMonth = m;
+        parsedExcelRows = [];
+        $("excel-file-input").value = "";
+        $("excel-file-name").textContent = "원드라이브에서 저장한 매출 엑셀을 선택하세요";
+        $("excel-preview").classList.add("hidden");
+        $("modal-settings").classList.add("hidden");
+        renderApp();
+      } catch (err) {
+        alert("등록 오류: " + err.message);
+      } finally {
+        btn.textContent = "엑셀 내역 일괄 등록";
+        btn.disabled = parsedExcelRows.length === 0;
+      }
+    };
 
     ["q-margin", "q-used", "q-pre", "q-remit"].forEach((id) => $(id).addEventListener("input", updateQuickPreview));
     ["e-margin", "e-used", "e-pre", "e-remit"].forEach((id) => $(id).addEventListener("input", updateEditPreview));
@@ -1087,7 +1363,7 @@
         document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const tab = btn.dataset.tab;
-        ["devices", "stores", "code"].forEach((t) => {
+        ["devices", "stores", "code", "excel"].forEach((t) => {
           $("tab-" + t).classList.toggle("hidden", t !== tab);
         });
       };
