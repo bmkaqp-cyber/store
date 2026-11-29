@@ -184,26 +184,29 @@
     .summary-sub { font-size: 13px; opacity: 0.85; margin-bottom: 4px; }
     .summary-total { font-size: 32px; font-weight: 900; letter-spacing: -0.8px; line-height: 1.15; }
 
-    /* 정산용 차감 항목 (프리할부 / 요차송금) */
-    .summary-deduct-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+    /* 정산용 세로 내역 (매출 합계 / 프리할부 / 요차송금) */
+    .summary-breakdown {
       margin-top: 14px;
-    }
-    .summary-deduct-box {
       background: rgba(255,255,255,0.14);
-      border-radius: 12px;
-      padding: 9px 12px;
+      border-radius: 14px;
+      padding: 4px 14px;
     }
-    .summary-deduct-box span {
-      display: block;
-      font-size: 11px;
-      opacity: 0.85;
-      margin-bottom: 3px;
+    .summary-breakdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+    }
+    .summary-breakdown-row:last-child {
+      border-bottom: none;
+    }
+    .summary-breakdown-row span {
+      font-size: 13px;
+      opacity: 0.88;
       font-weight: 600;
     }
-    .summary-deduct-box strong {
+    .summary-breakdown-row strong {
       font-size: 15px;
       font-weight: 800;
       letter-spacing: -0.3px;
@@ -601,7 +604,7 @@
     <!-- 매장 탭 (전체 관리자 & 전체 매장 매니저 표시) -->
     <div id="store-tabs" class="store-tabs hidden"></div>
 
-    <!-- 월 이동 + 대형 합산 매출 + 정산용 차감 합계 -->
+    <!-- 월 이동 + 대형 합산 매출 + 정산용 세로 내역 -->
     <div class="summary-card">
       <div class="month-nav">
         <button id="btn-prev-month" class="month-btn">‹</button>
@@ -611,13 +614,17 @@
       <div id="summary-sub" class="summary-sub">최종 합산 매출</div>
       <div id="summary-total" class="summary-total">0원</div>
 
-      <div class="summary-deduct-grid">
-        <div class="summary-deduct-box">
-          <span>프리할부 합계</span>
+      <div class="summary-breakdown">
+        <div class="summary-breakdown-row">
+          <span>매출 합계 (마진+중고폰)</span>
+          <strong id="summary-gross">0원</strong>
+        </div>
+        <div class="summary-breakdown-row">
+          <span>프리할부</span>
           <strong id="summary-pre">0원</strong>
         </div>
-        <div class="summary-deduct-box">
-          <span>요차송금 합계</span>
+        <div class="summary-breakdown-row">
+          <span>요차송금</span>
           <strong id="summary-remit">0원</strong>
         </div>
       </div>
@@ -995,12 +1002,14 @@
         .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
 
       const totalSum = monthSales.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const totalGross = monthSales.reduce((acc, s) => acc + (s.margin || 0) + (s.usedPhone || 0), 0);
       const totalPre = monthSales.reduce((acc, s) => acc + (s.preInstallment || 0), 0);
       const totalRemit = monthSales.reduce((acc, s) => acc + (s.remittance || 0), 0);
 
       const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
       $("summary-sub").textContent = `${targetName} 최종 합산 매출`;
       $("summary-total").textContent = formatWon(totalSum);
+      $("summary-gross").textContent = formatWon(totalGross);
       $("summary-pre").textContent = totalPre > 0 ? `-${formatWon(totalPre)}` : "0원";
       $("summary-remit").textContent = totalRemit > 0 ? `-${formatWon(totalRemit)}` : "0원";
 
