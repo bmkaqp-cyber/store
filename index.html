@@ -250,7 +250,7 @@
     .summary-sub { font-size: 13px; opacity: 0.85; margin-bottom: 4px; }
     .summary-total { font-size: 32px; font-weight: 900; letter-spacing: -0.8px; line-height: 1.15; }
 
-    /* 정산용 세로 내역 (매출 합계 / 프리할부 / 요차송금) */
+    /* 정산용 세로 내역 (마진 / 중고폰 / 프리할부 / 요차송금) */
     .summary-breakdown {
       margin-top: 14px;
       background: rgba(255,255,255,0.14);
@@ -261,7 +261,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 9px 0;
+      padding: 8px 0;
       border-bottom: 1px solid rgba(255,255,255,0.14);
     }
     .summary-breakdown-row:last-child { border-bottom: none; }
@@ -317,11 +317,20 @@
     .quick-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
     .quick-hint { font-size: 12px; color: var(--sub); }
 
+    .store-pick-wrap {
+      margin-bottom: 10px;
+    }
+    .store-pick-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sub);
+      margin-bottom: 5px;
+    }
     .store-pick-row {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
-      margin-bottom: 10px;
     }
     .store-pick-btn {
       padding: 6px 12px;
@@ -746,8 +755,12 @@
           <div>
             <div class="summary-breakdown">
               <div class="summary-breakdown-row">
-                <span>매출 합계 (마진+중고폰)</span>
-                <strong id="summary-gross">0원</strong>
+                <span>마진</span>
+                <strong id="summary-margin">0원</strong>
+              </div>
+              <div class="summary-breakdown-row">
+                <span>중고폰</span>
+                <strong id="summary-used">0원</strong>
               </div>
               <div class="summary-breakdown-row">
                 <span>프리할부</span>
@@ -772,7 +785,11 @@
               <span class="quick-hint">35 → 35만원 / 350000 → 35만원</span>
             </div>
 
-            <div id="quick-store-picker" class="store-pick-row hidden"></div>
+            <!-- 관리자/전체 매장 매니저 전용 매장 체크 -->
+            <div id="quick-store-wrap" class="store-pick-wrap hidden">
+              <span class="store-pick-label">등록할 매장 선택</span>
+              <div id="quick-store-picker" class="store-pick-row"></div>
+            </div>
 
             <div class="input-box">
               <label for="q-name">고객이름</label>
@@ -865,7 +882,10 @@
               <button id="btn-open-kakao-paste" class="btn btn-light btn-sm" type="button">💬 카톡 복붙</button>
             </div>
 
-            <div id="sup-store-picker" class="store-pick-row hidden"></div>
+            <div id="sup-store-wrap" class="store-pick-wrap hidden">
+              <span class="store-pick-label">등록할 매장 선택</span>
+              <div id="sup-store-picker" class="store-pick-row"></div>
+            </div>
 
             <div class="grid-2" style="margin-top:0;">
               <div class="input-box">
@@ -1305,24 +1325,28 @@
       }
     }
 
+    function renderStoreCheckPicker(wrapId, pickerId, showPicker) {
+      $(wrapId).classList.toggle("hidden", !showPicker);
+      if (!showPicker) return;
+      const pickerEl = $(pickerId);
+      pickerEl.innerHTML = "";
+      configData.stores.forEach((s) => {
+        const isChecked = quickStoreId === s.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "store-pick-btn" + (isChecked ? " active" : "");
+        btn.textContent = isChecked ? `✓ ${s.name}` : s.name;
+        btn.onclick = () => {
+          quickStoreId = s.id;
+          renderApp();
+        };
+        pickerEl.appendChild(btn);
+      });
+    }
+
     function renderSalesSection(canViewAll) {
-      const pickerEl = $("quick-store-picker");
-      const showPicker = canViewAll && selectedStoreId === "ALL";
-      pickerEl.classList.toggle("hidden", !showPicker);
-      if (showPicker) {
-        pickerEl.innerHTML = "";
-        configData.stores.forEach((s) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "store-pick-btn" + (quickStoreId === s.id ? " active" : "");
-          btn.textContent = s.name;
-          btn.onclick = () => {
-            quickStoreId = s.id;
-            renderApp();
-          };
-          pickerEl.appendChild(btn);
-        });
-      }
+      // 관리자 및 전체 매장 매니저는 항상 매장 체크 가능
+      renderStoreCheckPicker("quick-store-wrap", "quick-store-picker", canViewAll);
 
       $("month-label").textContent = `${currentYear}년 ${currentMonth}월`;
       const monthKey = formatMonthKey(currentYear, currentMonth);
@@ -1332,14 +1356,16 @@
         .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
 
       const totalSum = monthSales.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
-      const totalGross = monthSales.reduce((acc, s) => acc + (s.margin || 0) + (s.usedPhone || 0), 0);
+      const totalMargin = monthSales.reduce((acc, s) => acc + (s.margin || 0), 0);
+      const totalUsed = monthSales.reduce((acc, s) => acc + (s.usedPhone || 0), 0);
       const totalPre = monthSales.reduce((acc, s) => acc + (s.preInstallment || 0), 0);
       const totalRemit = monthSales.reduce((acc, s) => acc + (s.remittance || 0), 0);
 
       const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
       $("summary-sub").textContent = `${targetName} 최종 합산 매출`;
       $("summary-total").textContent = formatWon(totalSum);
-      $("summary-gross").textContent = formatWon(totalGross);
+      $("summary-margin").textContent = formatWon(totalMargin);
+      $("summary-used").textContent = formatWon(totalUsed);
       $("summary-pre").textContent = totalPre > 0 ? `-${formatWon(totalPre)}` : "0원";
       $("summary-remit").textContent = totalRemit > 0 ? `-${formatWon(totalRemit)}` : "0원";
 
@@ -1424,23 +1450,7 @@
     }
 
     function renderSupportSection(canViewAll) {
-      const pickerEl = $("sup-store-picker");
-      const showPicker = canViewAll && selectedStoreId === "ALL";
-      pickerEl.classList.toggle("hidden", !showPicker);
-      if (showPicker) {
-        pickerEl.innerHTML = "";
-        configData.stores.forEach((s) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "store-pick-btn" + (quickStoreId === s.id ? " active" : "");
-          btn.textContent = s.name;
-          btn.onclick = () => {
-            quickStoreId = s.id;
-            renderApp();
-          };
-          pickerEl.appendChild(btn);
-        });
-      }
+      renderStoreCheckPicker("sup-store-wrap", "sup-store-picker", canViewAll);
 
       const storeFiltered = allSupports.filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
       const pendingItems = storeFiltered.filter((s) => s.status === "pending");
@@ -1648,9 +1658,7 @@
       if (!customerName) { alert("고객이름을 입력해 주세요."); $("s-name").focus(); return; }
 
       const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
-      const targetStoreId = canViewAll
-        ? (selectedStoreId === "ALL" ? quickStoreId : selectedStoreId)
-        : currentDevice.storeId;
+      const targetStoreId = canViewAll ? quickStoreId : currentDevice.storeId;
 
       const totalCount = Math.max(1, parseInt($("s-count").value, 10) || 1);
       const status = $("s-status").value;
@@ -2096,9 +2104,7 @@
       const finalAmount = margin + usedPhone - preInstallment - remittance;
 
       const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
-      const targetStoreId = canViewAll
-        ? (selectedStoreId === "ALL" ? quickStoreId : selectedStoreId)
-        : currentDevice.storeId;
+      const targetStoreId = canViewAll ? quickStoreId : currentDevice.storeId;
 
       await addDoc(collection(db, "sales"), {
         storeId: targetStoreId,
@@ -2250,3 +2256,4 @@
   </script>
 </body>
 </html>
+
