@@ -1345,7 +1345,6 @@
     }
 
     function renderSalesSection(canViewAll) {
-      // 관리자 및 전체 매장 매니저는 항상 매장 체크 가능
       renderStoreCheckPicker("quick-store-wrap", "quick-store-picker", canViewAll);
 
       $("month-label").textContent = `${currentYear}년 ${currentMonth}월`;
@@ -1684,7 +1683,7 @@
       renderApp();
     };
 
-    // 정산 요약 카톡 공유 / 복사
+    // 정산 요약 카톡 공유 / 복사 (마진 → 중고폰 → 프리할부 → 요차송금 → 최종 합산 매출)
     $("btn-share-summary").onclick = async () => {
       const monthKey = formatMonthKey(currentYear, currentMonth);
       const monthSales = allSales
@@ -1693,6 +1692,8 @@
 
       const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
       const totalSum = monthSales.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const totalMargin = monthSales.reduce((acc, s) => acc + (s.margin || 0), 0);
+      const totalUsed = monthSales.reduce((acc, s) => acc + (s.usedPhone || 0), 0);
       const totalPre = monthSales.reduce((acc, s) => acc + (s.preInstallment || 0), 0);
       const preCount = monthSales.filter((s) => (s.preInstallment || 0) > 0).length;
       const totalRemit = monthSales.reduce((acc, s) => acc + (s.remittance || 0), 0);
@@ -1703,9 +1704,12 @@
 
       const summaryText = [
         `[${targetName} ${currentYear}년 ${currentMonth}월 정산 요약]`,
-        `• 최종 합산 매출: ${formatWon(totalSum)}`,
+        `• 마진 합계: ${formatWon(totalMargin)}`,
+        `• 중고폰 합계: ${formatWon(totalUsed)}`,
         `• 프리할부 합계: ${preText} (${preCount}건)`,
-        `• 요차송금 합계: ${remitText} (${remitCount}건)`
+        `• 요차송금 합계: ${remitText} (${remitCount}건)`,
+        `─────────────────`,
+        `• 최종 합산 매출: ${formatWon(totalSum)}`
       ].join("\n");
 
       if (navigator.share) {
@@ -2256,4 +2260,3 @@
   </script>
 </body>
 </html>
-
