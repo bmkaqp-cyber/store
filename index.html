@@ -1047,4 +1047,1206 @@
 
         <div class="manage-item" style="margin-bottom:12px;">
           <div class="field-gap" style="margin-bottom:10px;">
-            <label for
+            <label for="set-admin-code">🔐 관리자 전용 비밀번호 (입력 시 즉시 관리자 입장)</label>
+            <input id="set-admin-code" type="text" maxlength="20" placeholder="4자리 이상 숫자/문자" autocomplete="off" />
+          </div>
+          <button id="btn-save-admin-code" class="btn btn-primary">관리자 비밀번호 저장</button>
+        </div>
+
+        <div class="manage-item">
+          <div class="field-gap" style="margin-bottom:10px;">
+            <label for="set-access-code">직원 공용 접속 코드 (입력 시 승인 대기)</label>
+            <input id="set-access-code" type="tel" inputmode="numeric" maxlength="8" />
+          </div>
+          <button id="btn-save-code" class="btn btn-light" style="width:100%;">공용 코드 저장</button>
+        </div>
+      </div>
+
+      <!-- 탭4: 엑셀 일괄 업로드 -->
+      <div id="tab-excel" class="hidden">
+        <label class="file-drop" for="excel-file-input">
+          <strong>📂 엑셀 파일 선택 (.xlsx)</strong>
+          <span id="excel-file-name">원드라이브에서 저장한 매출 엑셀을 선택하세요</span>
+        </label>
+        <input id="excel-file-input" type="file" accept=".xlsx,.xls" class="hidden" />
+
+        <div class="grid-2" style="margin-top:0; margin-bottom:12px;">
+          <div class="field-gap" style="margin-bottom:0;">
+            <label for="excel-store">저장할 매장</label>
+            <select id="excel-store"></select>
+          </div>
+          <div class="field-gap" style="margin-bottom:0;">
+            <label for="excel-month">저장할 연·월</label>
+            <input id="excel-month" type="month" />
+          </div>
+        </div>
+
+        <div id="excel-warn" class="excel-warn hidden"></div>
+        <div id="excel-preview" class="excel-preview-box hidden"></div>
+
+        <button id="btn-upload-excel" class="btn btn-primary" disabled>엑셀 내역 일괄 등록</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, serverTimestamp, writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDhk2YhaProL0ny3YtyjvL56b25iifIFls",
+      authDomain: "data-6204a.firebaseapp.com",
+      projectId: "data-6204a",
+      storageBucket: "data-6204a.firebasestorage.app",
+      messagingSenderId: "171654729590",
+      appId: "1:171654729590:web:4fd660dd23546ebb32b457",
+      measurementId: "G-LKTKS9X7XX"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const DEFAULT_CODE = "0000";
+    const DEFAULT_ADMIN_CODE = "9999";
+    const DEFAULT_STORES = [
+      { id: "store_danggam", name: "당감점" },
+      { id: "store_sasang", name: "사상점" }
+    ];
+
+    let deviceId = localStorage.getItem("sales_device_id");
+    if (!deviceId) {
+      deviceId = "dev_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      localStorage.setItem("sales_device_id", deviceId);
+    }
+
+    let configData = {
+      accessCode: DEFAULT_CODE,
+      adminCode: DEFAULT_ADMIN_CODE,
+      stores: DEFAULT_STORES,
+      supportVisibility: "admin"
+    };
+    let currentDevice = null;
+    let allDevices = [];
+    let allSales = [];
+    let allSupports = [];
+
+    let activeMode = "sales"; // 'sales' | 'support'
+    let selectedStoreId = "ALL";
+    let quickStoreId = DEFAULT_STORES[0].id;
+    let editingSaleId = null;
+    let parsedExcelRows = [];
+    let searchQuery = "";
+    let searchAllMonths = false;
+
+    let supportSubTab = "pending"; // 'pending' | 'conditional' | 'completed'
+    let supportSearchQuery = "";
+
+    const now = new Date();
+    let currentYear = now.getFullYear();
+    let currentMonth = now.getMonth() + 1;
+
+    const $ = (id) => document.getElementById(id);
+
+    function parseAmount(val) {
+      const cleaned = String(val || "").replace(/,/g, "").trim();
+      if (!cleaned) return 0;
+      const num = parseFloat(cleaned);
+      if (isNaN(num) || num < 0) return 0;
+      return num < 1000 ? Math.round(num * 10000) : Math.round(num);
+    }
+    function parseExcelNumber(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      if (typeof val === "number") return isNaN(val) ? 0 : Math.round(val);
+      const cleaned = String(val).replace(/,/g, "").trim();
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : Math.round(num);
+    }
+    function formatWon(n) {
+      return Number(n || 0).toLocaleString("ko-KR") + "원";
+    }
+    function formatMonthKey(y, m) {
+      return `${y}-${String(m).padStart(2, "0")}`;
+    }
+    function getStoreName(id) {
+      const found = configData.stores.find((s) => s.id === id);
+      return found ? found.name : "기타";
+    }
+
+    function showView(viewId) {
+      ["view-loading", "view-login", "view-pending", "view-app"].forEach((id) => {
+        $(id).classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    async function ensureConfig() {
+      const ref = doc(db, "settings", "main");
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          accessCode: DEFAULT_CODE,
+          adminCode: DEFAULT_ADMIN_CODE,
+          stores: DEFAULT_STORES,
+          supportVisibility: "admin"
+        });
+      }
+    }
+
+    function updateQuickPreview() {
+      const fields = [
+        ["q-margin", "p-margin", false],
+        ["q-used", "p-used", false],
+        ["q-pre", "p-pre", true],
+        ["q-remit", "p-remit", true]
+      ];
+      let vals = {};
+      fields.forEach(([inId, prevId, isMinus]) => {
+        const raw = $(inId).value.trim();
+        const won = parseAmount(raw);
+        vals[inId] = won;
+        $(prevId).textContent = raw ? (isMinus ? `- ${formatWon(won)}` : `+ ${formatWon(won)}`) : "";
+      });
+      const finalAmt = vals["q-margin"] + vals["q-used"] - vals["q-pre"] - vals["q-remit"];
+      $("q-final").textContent = formatWon(finalAmt);
+      $("q-final").style.color = finalAmt < 0 ? "var(--danger)" : "var(--text)";
+    }
+
+    function updateEditPreview() {
+      const fields = [
+        ["e-margin", "ep-margin", false],
+        ["e-used", "ep-used", false],
+        ["e-pre", "ep-pre", true],
+        ["e-remit", "ep-remit", true]
+      ];
+      let vals = {};
+      fields.forEach(([inId, prevId, isMinus]) => {
+        const raw = $(inId).value.trim();
+        const won = parseAmount(raw);
+        vals[inId] = won;
+        $(prevId).textContent = raw ? (isMinus ? `- ${formatWon(won)}` : `+ ${formatWon(won)}`) : "";
+      });
+      const finalAmt = vals["e-margin"] + vals["e-used"] - vals["e-pre"] - vals["e-remit"];
+      $("e-final").textContent = formatWon(finalAmt);
+      $("e-final").style.color = finalAmt < 0 ? "var(--danger)" : "var(--text)";
+    }
+
+    function renderApp() {
+      if (!currentDevice || currentDevice.status !== "approved") return;
+
+      const isAdmin = currentDevice.role === "admin";
+      const isManager = currentDevice.role === "manager";
+      const canViewAll = isAdmin || isManager;
+      const supportVis = configData.supportVisibility || "admin";
+      const canUseSupport = supportVis === "all" || isAdmin;
+
+      if (!canUseSupport && activeMode === "support") {
+        activeMode = "sales";
+      }
+
+      $("role-badge").textContent = isAdmin
+        ? "전체 관리자"
+        : (isManager ? "전체 매장" : getStoreName(currentDevice.storeId));
+      $("btn-settings").classList.toggle("hidden", !isAdmin);
+      $("btn-share-summary").classList.toggle("hidden", !canViewAll);
+
+      $("mode-tabs").classList.toggle("hidden", !canUseSupport);
+      $("support-admin-badge").classList.toggle("hidden", !(isAdmin && supportVis === "admin"));
+      $("tab-mode-sales").classList.toggle("active", activeMode === "sales");
+      $("tab-mode-support").classList.toggle("active", activeMode === "support");
+      $("section-sales").classList.toggle("hidden", activeMode !== "sales");
+      $("section-support").classList.toggle("hidden", activeMode !== "support");
+
+      const pendingCount = allDevices.filter((d) => d.status === "pending").length;
+      $("pending-badge").textContent = pendingCount;
+      $("pending-badge").classList.toggle("hidden", pendingCount === 0);
+
+      if (!canViewAll) {
+        selectedStoreId = currentDevice.storeId;
+        quickStoreId = currentDevice.storeId;
+      } else {
+        if (selectedStoreId !== "ALL" && !configData.stores.some((s) => s.id === selectedStoreId)) {
+          selectedStoreId = "ALL";
+        }
+        if (!configData.stores.some((s) => s.id === quickStoreId) && configData.stores.length > 0) {
+          quickStoreId = configData.stores[0].id;
+        }
+      }
+
+      const tabsEl = $("store-tabs");
+      tabsEl.classList.toggle("hidden", !canViewAll);
+      if (canViewAll) {
+        tabsEl.innerHTML = "";
+        const tabItems = [{ id: "ALL", name: "전체 합산" }, ...configData.stores];
+        tabItems.forEach((t) => {
+          const btn = document.createElement("button");
+          btn.className = "store-tab" + (selectedStoreId === t.id ? " active" : "");
+          btn.textContent = t.name;
+          btn.onclick = () => {
+            selectedStoreId = t.id;
+            if (t.id !== "ALL") quickStoreId = t.id;
+            renderApp();
+          };
+          tabsEl.appendChild(btn);
+        });
+      }
+
+      if (activeMode === "sales") {
+        renderSalesSection(canViewAll);
+      } else {
+        renderSupportSection(canViewAll);
+      }
+
+      if (isAdmin && !$("modal-settings").classList.contains("hidden")) {
+        renderSettingsModal();
+      }
+    }
+
+    function renderSalesSection(canViewAll) {
+      const pickerEl = $("quick-store-picker");
+      const showPicker = canViewAll && selectedStoreId === "ALL";
+      pickerEl.classList.toggle("hidden", !showPicker);
+      if (showPicker) {
+        pickerEl.innerHTML = "";
+        configData.stores.forEach((s) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "store-pick-btn" + (quickStoreId === s.id ? " active" : "");
+          btn.textContent = s.name;
+          btn.onclick = () => {
+            quickStoreId = s.id;
+            renderApp();
+          };
+          pickerEl.appendChild(btn);
+        });
+      }
+
+      $("month-label").textContent = `${currentYear}년 ${currentMonth}월`;
+      const monthKey = formatMonthKey(currentYear, currentMonth);
+
+      const monthSales = allSales
+        .filter((s) => s.monthKey === monthKey)
+        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
+
+      const totalSum = monthSales.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const totalGross = monthSales.reduce((acc, s) => acc + (s.margin || 0) + (s.usedPhone || 0), 0);
+      const totalPre = monthSales.reduce((acc, s) => acc + (s.preInstallment || 0), 0);
+      const totalRemit = monthSales.reduce((acc, s) => acc + (s.remittance || 0), 0);
+
+      const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
+      $("summary-sub").textContent = `${targetName} 최종 합산 매출`;
+      $("summary-total").textContent = formatWon(totalSum);
+      $("summary-gross").textContent = formatWon(totalGross);
+      $("summary-pre").textContent = totalPre > 0 ? `-${formatWon(totalPre)}` : "0원";
+      $("summary-remit").textContent = totalRemit > 0 ? `-${formatWon(totalRemit)}` : "0원";
+
+      const metaEl = $("summary-meta");
+      metaEl.innerHTML = `<span class="summary-chip">총 ${monthSales.length}건</span>`;
+      if (canViewAll && selectedStoreId === "ALL") {
+        configData.stores.forEach((st) => {
+          const stSum = monthSales
+            .filter((s) => s.storeId === st.id)
+            .reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+          metaEl.innerHTML += `<span class="summary-chip">${st.name} ${formatWon(stSum)}</span>`;
+        });
+      }
+
+      const q = searchQuery.trim().toLowerCase();
+      $("btn-search-clear").classList.toggle("hidden", !q);
+      $("btn-search-scope").classList.toggle("active", searchAllMonths);
+
+      const isSearchingAll = Boolean(q && searchAllMonths);
+      const filtered = allSales
+        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId))
+        .filter((s) => (isSearchingAll ? true : s.monthKey === monthKey))
+        .filter((s) => (!q ? true : String(s.customerName || "").toLowerCase().includes(q)))
+        .sort((a, b) => {
+          if (isSearchingAll && a.monthKey !== b.monthKey) {
+            return String(b.monthKey || "").localeCompare(String(a.monthKey || ""));
+          }
+          return (b.createdAtMs || 0) - (a.createdAtMs || 0);
+        });
+
+      if (q) {
+        const searchSum = filtered.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+        $("list-title").textContent = isSearchingAll
+          ? `${targetName} 전체 월 검색 결과`
+          : `${targetName} 검색 결과`;
+        $("list-count").textContent = `${filtered.length}건 · ${formatWon(searchSum)}`;
+      } else {
+        $("list-title").textContent = `${targetName} 내역`;
+        $("list-count").textContent = `${filtered.length}건`;
+      }
+
+      const listEl = $("sales-list");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-box">${q ? "검색 결과가 없습니다." : "이번 달 등록된 매출이 없습니다."}</div>`;
+      } else {
+        listEl.innerHTML = "";
+        filtered.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "sale-card";
+
+          const badges = [];
+          if (item.margin) badges.push(`<span class="pill plus">마진 +${formatWon(item.margin)}</span>`);
+          if (item.usedPhone) badges.push(`<span class="pill plus">중고폰 +${formatWon(item.usedPhone)}</span>`);
+          if (item.preInstallment) badges.push(`<span class="pill minus">프리할부 -${formatWon(item.preInstallment)}</span>`);
+          if (item.remittance) badges.push(`<span class="pill minus">요차송금 -${formatWon(item.remittance)}</span>`);
+
+          card.innerHTML = `
+            <div class="sale-top">
+              <div class="sale-name-wrap">
+                ${isSearchingAll ? `<span class="sale-month-tag">${item.monthKey || ""}</span>` : ""}
+                ${selectedStoreId === "ALL" ? `<span class="sale-store-tag">${getStoreName(item.storeId)}</span>` : ""}
+                <span class="sale-name"></span>
+              </div>
+              <span class="sale-final ${item.finalAmount < 0 ? "neg" : ""}">${formatWon(item.finalAmount)}</span>
+            </div>
+            <div class="sale-badges">${badges.join("") || '<span class="pill">세부 금액 없음</span>'}</div>
+            <div class="sale-actions">
+              <button class="btn btn-light btn-sm btn-edit">수정</button>
+              <button class="btn btn-danger btn-sm btn-del">삭제</button>
+            </div>
+          `;
+          card.querySelector(".sale-name").textContent = item.customerName || "이름 없음";
+          card.querySelector(".btn-edit").onclick = () => openEditModal(item);
+          card.querySelector(".btn-del").onclick = async () => {
+            if (confirm(`'${item.customerName}' 내역을 삭제할까요?`)) {
+              await deleteDoc(doc(db, "sales", item.id));
+            }
+          };
+          listEl.appendChild(card);
+        });
+      }
+    }
+
+    function renderSupportSection(canViewAll) {
+      const pickerEl = $("sup-store-picker");
+      const showPicker = canViewAll && selectedStoreId === "ALL";
+      pickerEl.classList.toggle("hidden", !showPicker);
+      if (showPicker) {
+        pickerEl.innerHTML = "";
+        configData.stores.forEach((s) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "store-pick-btn" + (quickStoreId === s.id ? " active" : "");
+          btn.textContent = s.name;
+          btn.onclick = () => {
+            quickStoreId = s.id;
+            renderApp();
+          };
+          pickerEl.appendChild(btn);
+        });
+      }
+
+      const storeFiltered = allSupports.filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
+      const pendingItems = storeFiltered.filter((s) => s.status === "pending");
+      const conditionalItems = storeFiltered.filter((s) => s.status === "conditional");
+      const completedItems = storeFiltered.filter((s) => s.status === "completed");
+
+      const pendingSum = pendingItems.reduce((acc, s) => acc + (s.amount || 0), 0);
+      const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
+
+      $("sup-summary-sub").textContent = `${targetName} 송금 대기 합계`;
+      $("sup-summary-total").textContent = formatWon(pendingSum);
+      $("sup-cnt-pending").textContent = `${pendingItems.length}건`;
+      $("sup-cnt-conditional").textContent = `${conditionalItems.length}건`;
+      $("sup-cnt-completed").textContent = `${completedItems.length}건`;
+
+      document.querySelectorAll(".support-subtab").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.supTab === supportSubTab);
+      });
+
+      const q = supportSearchQuery.trim().toLowerCase();
+      $("btn-sup-search-clear").classList.toggle("hidden", !q);
+
+      const listSource = supportSubTab === "pending"
+        ? pendingItems
+        : (supportSubTab === "conditional" ? conditionalItems : completedItems);
+
+      const filtered = listSource
+        .filter((s) => {
+          if (!q) return true;
+          const hay = `${s.customerName || ""} ${s.phone || ""} ${s.detail || ""} ${s.bank || ""}`.toLowerCase();
+          return hay.includes(q);
+        })
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+      const tabNames = { pending: "송금 대기", conditional: "조건부 대기", completed: "지급 완료" };
+      $("sup-list-title").textContent = `${targetName} ${tabNames[supportSubTab]} 내역`;
+      $("sup-list-count").textContent = `${filtered.length}건`;
+
+      const listEl = $("support-list");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-box">${q ? "검색 결과가 없습니다." : "등록된 내역이 없습니다."}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      filtered.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "sale-card";
+        const remain = item.remainingCount ?? 1;
+        const total = item.totalCount ?? 1;
+
+        card.innerHTML = `
+          ${item.memo ? `<div class="support-alert-banner">⚠️ ${item.memo}</div>` : ""}
+          <div class="sale-top">
+            <div class="sale-name-wrap">
+              ${selectedStoreId === "ALL" ? `<span class="sale-store-tag">${getStoreName(item.storeId)}</span>` : ""}
+              ${item.openMonth ? `<span class="sale-month-tag">${item.openMonth} 개통</span>` : ""}
+              <span class="sale-name"></span>
+            </div>
+            <span class="sale-final">${item.amount ? formatWon(item.amount) : "금액 미정"}</span>
+          </div>
+          <div class="sale-badges">
+            ${item.phone ? `<span class="pill">📞 ${item.phone}</span>` : ""}
+            <span class="pill ${item.status === "completed" ? "plus" : "warn"}">잔여 ${remain} / 총 ${total}회</span>
+          </div>
+          ${item.detail ? `<div class="support-detail-text">📝 ${item.detail}</div>` : ""}
+          ${item.bank ? `
+            <div class="support-bank-row">
+              <span>🏦 ${item.bank}</span>
+              <button class="btn btn-light btn-sm btn-copy-bank" type="button">📋 복사</button>
+            </div>
+          ` : ""}
+          <div class="sale-actions">
+            ${item.status === "conditional" ? `<button class="btn btn-warn btn-sm btn-to-pending" type="button">➡️ 송금 대기로 전환</button>` : ""}
+            ${item.status === "pending" ? `<button class="btn btn-plus btn-sm btn-pay-once" type="button">✅ 1회 지급 완료</button>` : ""}
+            ${item.status === "completed" ? `<button class="btn btn-light btn-sm btn-reopen" type="button">↩️ 대기로 복구</button>` : ""}
+            <button class="btn btn-danger btn-sm btn-sup-del" type="button">삭제</button>
+          </div>
+        `;
+
+        card.querySelector(".sale-name").textContent = item.customerName || "이름 없음";
+
+        const copyBtn = card.querySelector(".btn-copy-bank");
+        if (copyBtn) {
+          copyBtn.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(item.bank);
+              copyBtn.textContent = "✅ 복사됨";
+              setTimeout(() => { copyBtn.textContent = "📋 복사"; }, 1200);
+            } catch {
+              prompt("계좌번호를 복사하세요:", item.bank);
+            }
+          };
+        }
+
+        const toPendingBtn = card.querySelector(".btn-to-pending");
+        if (toPendingBtn) {
+          toPendingBtn.onclick = async () => {
+            await updateDoc(doc(db, "supports", item.id), { status: "pending" });
+          };
+        }
+
+        const payBtn = card.querySelector(".btn-pay-once");
+        if (payBtn) {
+          payBtn.onclick = async () => {
+            const nextRemain = Math.max(0, remain - 1);
+            const nextStatus = nextRemain === 0 ? "completed" : "pending";
+            await updateDoc(doc(db, "supports", item.id), {
+              remainingCount: nextRemain,
+              status: nextStatus
+            });
+          };
+        }
+
+        const reopenBtn = card.querySelector(".btn-reopen");
+        if (reopenBtn) {
+          reopenBtn.onclick = async () => {
+            await updateDoc(doc(db, "supports", item.id), {
+              remainingCount: Math.max(1, remain),
+              status: "pending"
+            });
+          };
+        }
+
+        card.querySelector(".btn-sup-del").onclick = async () => {
+          if (confirm(`'${item.customerName}' 요금지원 내역을 삭제할까요?`)) {
+            await deleteDoc(doc(db, "supports", item.id));
+          }
+        };
+
+        listEl.appendChild(card);
+      });
+    }
+
+    // 모드 전환 탭 이벤트
+    $("tab-mode-sales").onclick = () => { activeMode = "sales"; renderApp(); };
+    $("tab-mode-support").onclick = () => { activeMode = "support"; renderApp(); };
+
+    // 요금지원 서브탭 & 검색 이벤트
+    document.querySelectorAll(".support-subtab").forEach((btn) => {
+      btn.onclick = () => {
+        supportSubTab = btn.dataset.supTab;
+        renderApp();
+      };
+    });
+    $("sup-search-input").addEventListener("input", (e) => {
+      supportSearchQuery = e.target.value;
+      renderApp();
+    });
+    $("btn-sup-search-clear").onclick = () => {
+      supportSearchQuery = "";
+      $("sup-search-input").value = "";
+      renderApp();
+    };
+
+    // 카톡 복붙 자동 파싱
+    $("btn-open-kakao-paste").onclick = () => {
+      $("kakao-paste-text").value = "";
+      $("modal-kakao-paste").classList.remove("hidden");
+    };
+    $("btn-close-kakao-paste").onclick = () => $("modal-kakao-paste").classList.add("hidden");
+    $("btn-apply-kakao-paste").onclick = () => {
+      const raw = $("kakao-paste-text").value.trim();
+      if (!raw) return;
+
+      const nameMatch = raw.match(/이름\s*[:：]\s*(.+)/);
+      const phoneMatch = raw.match(/(01[016789][-\s]?\d{3,4}[-\s]?\d{4})/);
+      const openMatch = raw.match(/개통월\s*[:：]\s*(.+)/);
+      const amountLineMatch = raw.match(/금액\s*[:：]\s*(.+)/);
+      const countMatch = raw.match(/지원횟수\s*[:：]\s*(\d+)/);
+
+      if (nameMatch) $("s-name").value = nameMatch[1].trim();
+      if (phoneMatch) $("s-phone").value = phoneMatch[1].trim();
+      if (openMatch) $("s-open-month").value = openMatch[1].trim();
+      if (countMatch) $("s-count").value = countMatch[1].trim();
+
+      const bankMatch = raw.match(/((?:우리|국민|농협|신한|하나|기업|카카오|토스|부산|대구|경남|광주|전북|수협|우체국|새마을|신협|SC|씨티|케이뱅크)[은행뱅크금고]*\s*[\d\-]{8,20}|[\d\-]{10,20}\s*(?:우리|국민|농협|신한|하나|기업|카카오|토스|부산|대구|경남|광주|전북|수협|우체국|새마을|신협)[은행뱅크금고]*)/);
+      if (bankMatch) $("s-bank").value = bankMatch[1].trim();
+
+      const amountLine = amountLineMatch ? amountLineMatch[1].trim() : raw;
+      const manMatch = amountLine.match(/(\d+(?:\.\d+)?)\s*만/);
+      if (manMatch) {
+        $("s-amount").value = manMatch[1];
+      } else {
+        const wonMatch = amountLine.match(/(\d{1,3}(?:[,.]\d{3})+)/);
+        if (wonMatch) $("s-amount").value = wonMatch[1].replace(/[,.]/g, "");
+      }
+
+      const parenMatch = raw.match(/\(([^)]+)\)/);
+      if (parenMatch) $("s-memo").value = parenMatch[1].trim();
+
+      if (raw.includes("설치시") || raw.includes("조건")) {
+        $("s-status").value = "conditional";
+      } else {
+        $("s-status").value = "pending";
+      }
+
+      $("s-detail").value = amountLine.replace(/\([^)]+\)/g, "").trim();
+      $("modal-kakao-paste").classList.add("hidden");
+    };
+
+    // 요금지원 등록
+    $("btn-add-support").onclick = async () => {
+      const customerName = $("s-name").value.trim();
+      if (!customerName) { alert("고객이름을 입력해 주세요."); $("s-name").focus(); return; }
+
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      const targetStoreId = canViewAll
+        ? (selectedStoreId === "ALL" ? quickStoreId : selectedStoreId)
+        : currentDevice.storeId;
+
+      const totalCount = Math.max(1, parseInt($("s-count").value, 10) || 1);
+      const status = $("s-status").value;
+
+      await addDoc(collection(db, "supports"), {
+        storeId: targetStoreId,
+        customerName,
+        phone: $("s-phone").value.trim(),
+        openMonth: $("s-open-month").value.trim(),
+        amount: parseAmount($("s-amount").value),
+        bank: $("s-bank").value.trim(),
+        detail: $("s-detail").value.trim(),
+        memo: $("s-memo").value.trim(),
+        status,
+        totalCount,
+        remainingCount: totalCount,
+        createdAtMs: Date.now()
+      });
+
+      ["s-name", "s-phone", "s-open-month", "s-amount", "s-bank", "s-detail", "s-memo"].forEach((id) => ($(id).value = ""));
+      $("s-count").value = "1";
+      supportSubTab = status;
+      renderApp();
+    };
+
+    // 정산 요약 카톡 공유 / 복사
+    $("btn-share-summary").onclick = async () => {
+      const monthKey = formatMonthKey(currentYear, currentMonth);
+      const monthSales = allSales
+        .filter((s) => s.monthKey === monthKey)
+        .filter((s) => (selectedStoreId === "ALL" ? true : s.storeId === selectedStoreId));
+
+      const targetName = selectedStoreId === "ALL" ? "전체 매장" : getStoreName(selectedStoreId);
+      const totalSum = monthSales.reduce((acc, s) => acc + (s.finalAmount || 0), 0);
+      const totalPre = monthSales.reduce((acc, s) => acc + (s.preInstallment || 0), 0);
+      const preCount = monthSales.filter((s) => (s.preInstallment || 0) > 0).length;
+      const totalRemit = monthSales.reduce((acc, s) => acc + (s.remittance || 0), 0);
+      const remitCount = monthSales.filter((s) => (s.remittance || 0) > 0).length;
+
+      const preText = totalPre > 0 ? `-${formatWon(totalPre)}` : "0원";
+      const remitText = totalRemit > 0 ? `-${formatWon(totalRemit)}` : "0원";
+
+      const summaryText = [
+        `[${targetName} ${currentYear}년 ${currentMonth}월 정산 요약]`,
+        `• 최종 합산 매출: ${formatWon(totalSum)}`,
+        `• 프리할부 합계: ${preText} (${preCount}건)`,
+        `• 요차송금 합계: ${remitText} (${remitCount}건)`
+      ].join("\n");
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ text: summaryText });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      try {
+        await navigator.clipboard.writeText(summaryText);
+        alert("정산 요약이 복사되었습니다.\n카카오톡에 붙여넣기 하세요!");
+      } catch {
+        prompt("아래 정산 요약을 복사해서 카카오톡에 붙여넣기 하세요:", summaryText);
+      }
+    };
+
+    function openEditModal(item) {
+      editingSaleId = item.id;
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      $("edit-store-wrap").classList.toggle("hidden", !canViewAll);
+      if (canViewAll) {
+        $("e-store").innerHTML = configData.stores
+          .map((s) => `<option value="${s.id}" ${s.id === item.storeId ? "selected" : ""}>${s.name}</option>`)
+          .join("");
+      }
+      $("e-name").value = item.customerName || "";
+      $("e-margin").value = item.margin || "";
+      $("e-used").value = item.usedPhone || "";
+      $("e-pre").value = item.preInstallment || "";
+      $("e-remit").value = item.remittance || "";
+      updateEditPreview();
+      $("modal-edit").classList.remove("hidden");
+    }
+
+    function updateExcelDuplicateWarn() {
+      const storeId = $("excel-store").value;
+      const monthKey = $("excel-month").value;
+      const warnEl = $("excel-warn");
+      if (!storeId || !monthKey) { warnEl.classList.add("hidden"); return; }
+      const existingCount = allSales.filter((s) => s.storeId === storeId && s.monthKey === monthKey).length;
+      if (existingCount > 0) {
+        warnEl.textContent = `⚠️ 참고: ${getStoreName(storeId)} ${monthKey}에 이미 ${existingCount}건이 등록되어 있습니다. 중복 등록에 주의하세요.`;
+        warnEl.classList.remove("hidden");
+      } else {
+        warnEl.classList.add("hidden");
+      }
+    }
+
+    function renderSettingsModal() {
+      const devEl = $("tab-devices");
+      const sorted = [...allDevices].sort((a, b) => (a.status === "pending" ? -1 : 1));
+      if (sorted.length === 0) {
+        devEl.innerHTML = `<div class="empty-box">등록된 기기가 없습니다.</div>`;
+      } else {
+        devEl.innerHTML = "";
+        sorted.forEach((d) => {
+          const box = document.createElement("div");
+          box.className = "manage-item";
+          const isMe = d.id === deviceId;
+          const options = [
+            `<option value="ADMIN" ${d.role === "admin" ? "selected" : ""}>전체 관리자 (설정 포함)</option>`,
+            `<option value="MANAGER" ${d.role === "manager" ? "selected" : ""}>전체 매장 (설정 제외)</option>`,
+            ...configData.stores.map(
+              (s) => `<option value="${s.id}" ${d.role === "staff" && d.storeId === s.id ? "selected" : ""}>${s.name} 전용</option>`
+            )
+          ].join("");
+
+          box.innerHTML = `
+            <div class="manage-row">
+              <strong>${d.alias || "이름 없음"} ${isMe ? "(내 기기)" : ""}</strong>
+              <span class="status-tag ${d.status === "pending" ? "status-pending" : "status-approved"}">
+                ${d.status === "pending" ? "승인 대기" : "승인됨"}
+              </span>
+            </div>
+            <div class="manage-row">
+              <select class="dev-perm-select" ${isMe ? "disabled" : ""}>${options}</select>
+              ${!isMe ? `<button class="btn btn-primary btn-sm btn-dev-save" style="width:auto; white-space:nowrap;">${d.status === "pending" ? "승인" : "변경"}</button>` : ""}
+              ${!isMe ? `<button class="btn btn-danger btn-sm btn-dev-del" style="width:auto; white-space:nowrap;">차단</button>` : ""}
+            </div>
+          `;
+          if (!isMe) {
+            box.querySelector(".btn-dev-save").onclick = async () => {
+              const val = box.querySelector(".dev-perm-select").value;
+              const nextRole = val === "ADMIN" ? "admin" : (val === "MANAGER" ? "manager" : "staff");
+              const nextStoreId = (val === "ADMIN" || val === "MANAGER") ? null : val;
+              await updateDoc(doc(db, "devices", d.id), {
+                status: "approved",
+                role: nextRole,
+                storeId: nextStoreId
+              });
+            };
+            box.querySelector(".btn-dev-del").onclick = async () => {
+              if (confirm(`'${d.alias}' 기기를 삭제(차단)할까요?`)) {
+                await deleteDoc(doc(db, "devices", d.id));
+              }
+            };
+          }
+          devEl.appendChild(box);
+        });
+      }
+
+      const stEl = $("stores-manage-list");
+      stEl.innerHTML = "";
+      configData.stores.forEach((s) => {
+        const box = document.createElement("div");
+        box.className = "manage-item";
+        box.innerHTML = `
+          <div class="manage-row">
+            <strong>${s.name}</strong>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-light btn-sm btn-rename">이름 변경</button>
+              <button class="btn btn-danger btn-sm btn-remove">삭제</button>
+            </div>
+          </div>
+        `;
+        box.querySelector(".btn-rename").onclick = async () => {
+          const next = prompt("새 매장 이름을 입력하세요.", s.name);
+          if (!next || !next.trim()) return;
+          const updated = configData.stores.map((item) =>
+            item.id === s.id ? { ...item, name: next.trim() } : item
+          );
+          await updateDoc(doc(db, "settings", "main"), { stores: updated });
+        };
+        box.querySelector(".btn-remove").onclick = async () => {
+          if (configData.stores.length <= 1) return alert("최소 1개 이상의 매장이 필요합니다.");
+          if (!confirm(`'${s.name}' 매장을 목록에서 삭제할까요?`)) return;
+          const updated = configData.stores.filter((item) => item.id !== s.id);
+          await updateDoc(doc(db, "settings", "main"), { stores: updated });
+        };
+        stEl.appendChild(box);
+      });
+
+      $("set-access-code").value = configData.accessCode || DEFAULT_CODE;
+      $("set-admin-code").value = configData.adminCode || DEFAULT_ADMIN_CODE;
+      $("set-support-visibility").value = configData.supportVisibility || "admin";
+
+      const prevStore = $("excel-store").value;
+      $("excel-store").innerHTML = configData.stores
+        .map((s) => `<option value="${s.id}">${s.name}</option>`)
+        .join("");
+      if (prevStore && configData.stores.some((s) => s.id === prevStore)) {
+        $("excel-store").value = prevStore;
+      }
+      if (!$("excel-month").value) {
+        $("excel-month").value = formatMonthKey(currentYear, currentMonth);
+      }
+      updateExcelDuplicateWarn();
+    }
+
+    // 매출 검색 이벤트
+    $("search-input").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderApp();
+    });
+    $("btn-search-clear").onclick = () => {
+      searchQuery = "";
+      $("search-input").value = "";
+      renderApp();
+    };
+    $("btn-search-scope").onclick = () => {
+      searchAllMonths = !searchAllMonths;
+      renderApp();
+    };
+
+    // 엑셀 파일 파싱
+    $("excel-file-input").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      $("excel-file-name").textContent = file.name;
+      parsedExcelRows = [];
+      $("btn-upload-excel").disabled = true;
+      $("excel-preview").classList.add("hidden");
+
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+
+        const ymMatch = file.name.match(/(20\d{2})\s*[년.\-_]\s*(\d{1,2})/);
+        if (ymMatch) {
+          $("excel-month").value = formatMonthKey(parseInt(ymMatch[1], 10), parseInt(ymMatch[2], 10));
+        }
+
+        let detectedStoreId = null;
+        for (const st of configData.stores) {
+          if (file.name.includes(st.name)) { detectedStoreId = st.id; break; }
+        }
+        if (!detectedStoreId) {
+          const summarySheetName = wb.SheetNames.find((n) => n.includes("통합")) || wb.SheetNames[0];
+          const summaryRows = XLSX.utils.sheet_to_json(wb.Sheets[summarySheetName], { header: 1, defval: "" });
+          const flatText = summaryRows.flat().join(" ");
+          for (const st of configData.stores) {
+            if (flatText.includes(st.name)) { detectedStoreId = st.id; break; }
+          }
+        }
+        if (detectedStoreId) $("excel-store").value = detectedStoreId;
+
+        const targetSheetName = wb.SheetNames.find((n) => n.replace(/\s/g, "").includes("마진입력"))
+          || wb.SheetNames.find((n) => n.includes("마진"))
+          || wb.SheetNames[0];
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[targetSheetName], { header: 1, defval: null });
+
+        let headerIdx = -1;
+        let colMap = { name: -1, margin: -1, used: -1, pre: -1, remit: -1 };
+        for (let r = 0; r < Math.min(rows.length, 20); r++) {
+          const row = rows[r] || [];
+          const normalized = row.map((c) => String(c || "").replace(/\s/g, ""));
+          const nIdx = normalized.findIndex((t) => t === "고객명" || t === "고객이름");
+          const mIdx = normalized.findIndex((t) => t === "마진");
+          if (nIdx !== -1 && mIdx !== -1) {
+            headerIdx = r;
+            colMap.name = nIdx;
+            colMap.margin = mIdx;
+            colMap.used = normalized.findIndex((t) => t.includes("중고폰"));
+            colMap.pre = normalized.findIndex((t) => t.includes("프리할부"));
+            colMap.remit = normalized.findIndex((t) => t.includes("요차") || t.includes("송금"));
+            break;
+          }
+        }
+
+        if (headerIdx === -1) {
+          alert(`'${targetSheetName}' 시트에서 '고객명', '마진' 제목 줄을 찾지 못했습니다.`);
+          return;
+        }
+
+        for (let r = headerIdx + 1; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const rawName = row[colMap.name];
+          const customerName = rawName !== null && rawName !== undefined ? String(rawName).trim() : "";
+          const margin = colMap.margin !== -1 ? parseExcelNumber(row[colMap.margin]) : 0;
+          const usedPhone = colMap.used !== -1 ? parseExcelNumber(row[colMap.used]) : 0;
+          const preInstallment = colMap.pre !== -1 ? Math.abs(parseExcelNumber(row[colMap.pre])) : 0;
+          const remittance = colMap.remit !== -1 ? Math.abs(parseExcelNumber(row[colMap.remit])) : 0;
+
+          if (!customerName && margin === 0 && usedPhone === 0 && preInstallment === 0 && remittance === 0) {
+            continue;
+          }
+          const finalAmount = margin + usedPhone - preInstallment - remittance;
+          parsedExcelRows.push({
+            customerName: customerName || "이름 없음",
+            margin,
+            usedPhone,
+            preInstallment,
+            remittance,
+            finalAmount
+          });
+        }
+
+        if (parsedExcelRows.length === 0) {
+          alert("불러올 매출 데이터가 없습니다.");
+          return;
+        }
+
+        const totalFinal = parsedExcelRows.reduce((acc, item) => acc + item.finalAmount, 0);
+        const sampleHtml = parsedExcelRows.slice(0, 4).map(
+          (item) => `• ${item.customerName}: <strong>${formatWon(item.finalAmount)}</strong>`
+        ).join("<br/>");
+
+        $("excel-preview").innerHTML = `
+          <div><strong>시트:</strong> ${targetSheetName} · <strong>추출 건수:</strong> ${parsedExcelRows.length}건</div>
+          <div style="margin-top:4px;"><strong>합산 최종매출:</strong> <span style="color:var(--primary); font-weight:800;">${formatWon(totalFinal)}</span></div>
+          <div class="preview-mini-list">${sampleHtml}${parsedExcelRows.length > 4 ? `<br/>...외 ${parsedExcelRows.length - 4}건` : ""}</div>
+        `;
+        $("excel-preview").classList.remove("hidden");
+        $("btn-upload-excel").disabled = false;
+        updateExcelDuplicateWarn();
+      } catch (err) {
+        alert("엑셀 파일을 읽는 중 오류가 발생했습니다: " + err.message);
+      }
+    });
+
+    $("excel-store").addEventListener("change", updateExcelDuplicateWarn);
+    $("excel-month").addEventListener("change", updateExcelDuplicateWarn);
+
+    $("btn-upload-excel").onclick = async () => {
+      if (parsedExcelRows.length === 0) return;
+      const storeId = $("excel-store").value;
+      const monthKey = $("excel-month").value;
+      if (!storeId || !monthKey) return alert("저장할 매장과 연·월을 선택해 주세요.");
+
+      const ok = confirm(
+        `[${getStoreName(storeId)} / ${monthKey}]에 총 ${parsedExcelRows.length}건을 일괄 등록할까요?`
+      );
+      if (!ok) return;
+
+      const btn = $("btn-upload-excel");
+      btn.disabled = true;
+      btn.textContent = "등록 중...";
+
+      try {
+        const baseTime = Date.now();
+        const chunkSize = 400;
+        for (let i = 0; i < parsedExcelRows.length; i += chunkSize) {
+          const batch = writeBatch(db);
+          const slice = parsedExcelRows.slice(i, i + chunkSize);
+          slice.forEach((item, idx) => {
+            const ref = doc(collection(db, "sales"));
+            batch.set(ref, {
+              storeId,
+              monthKey,
+              customerName: item.customerName,
+              margin: item.margin,
+              usedPhone: item.usedPhone,
+              preInstallment: item.preInstallment,
+              remittance: item.remittance,
+              finalAmount: item.finalAmount,
+              createdAtMs: baseTime + i + idx
+            });
+          });
+          await batch.commit();
+        }
+
+        alert(`${getStoreName(storeId)} ${monthKey} 매출 ${parsedExcelRows.length}건이 등록되었습니다!`);
+
+        const [y, m] = monthKey.split("-").map(Number);
+        currentYear = y;
+        currentMonth = m;
+        parsedExcelRows = [];
+        $("excel-file-input").value = "";
+        $("excel-file-name").textContent = "원드라이브에서 저장한 매출 엑셀을 선택하세요";
+        $("excel-preview").classList.add("hidden");
+        $("modal-settings").classList.add("hidden");
+        renderApp();
+      } catch (err) {
+        alert("등록 오류: " + err.message);
+      } finally {
+        btn.textContent = "엑셀 내역 일괄 등록";
+        btn.disabled = parsedExcelRows.length === 0;
+      }
+    };
+
+    ["q-margin", "q-used", "q-pre", "q-remit"].forEach((id) => $(id).addEventListener("input", updateQuickPreview));
+    ["e-margin", "e-used", "e-pre", "e-remit"].forEach((id) => $(id).addEventListener("input", updateEditPreview));
+
+    $("btn-prev-month").onclick = () => {
+      currentMonth--;
+      if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+      renderApp();
+    };
+    $("btn-next-month").onclick = () => {
+      currentMonth++;
+      if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+      renderApp();
+    };
+    $("month-label").onclick = () => {
+      const t = new Date();
+      currentYear = t.getFullYear();
+      currentMonth = t.getMonth() + 1;
+      renderApp();
+    };
+
+    // 로그인 (공용 코드 OR 관리자 전용 비밀번호)
+    $("btn-login").onclick = async () => {
+      const alias = $("login-alias").value.trim();
+      const code = $("login-code").value.trim();
+      $("login-error").textContent = "";
+
+      if (!alias) { $("login-error").textContent = "기기 별칭을 입력해 주세요."; return; }
+
+      const staffCode = String(configData.accessCode || DEFAULT_CODE);
+      const adminCode = String(configData.adminCode || DEFAULT_ADMIN_CODE);
+      const isMasterLogin = code === adminCode;
+
+      if (!isMasterLogin && code !== staffCode) {
+        $("login-error").textContent = "접속 코드가 일치하지 않습니다.";
+        return;
+      }
+
+      const existingSnap = await getDocs(collection(db, "devices"));
+      const isFirstDevice = existingSnap.empty;
+      const grantAdmin = isMasterLogin || isFirstDevice;
+
+      await setDoc(doc(db, "devices", deviceId), {
+        alias,
+        status: grantAdmin ? "approved" : "pending",
+        role: grantAdmin ? "admin" : "staff",
+        storeId: grantAdmin ? null : (configData.stores[0]?.id || "store_danggam"),
+        createdAt: serverTimestamp()
+      });
+    };
+
+    $("btn-reset-device").onclick = async () => {
+      await deleteDoc(doc(db, "devices", deviceId));
+    };
+
+    $("btn-add-sale").onclick = async () => {
+      const customerName = $("q-name").value.trim();
+      if (!customerName) { alert("고객이름을 입력해 주세요."); $("q-name").focus(); return; }
+
+      const margin = parseAmount($("q-margin").value);
+      const usedPhone = parseAmount($("q-used").value);
+      const preInstallment = parseAmount($("q-pre").value);
+      const remittance = parseAmount($("q-remit").value);
+      const finalAmount = margin + usedPhone - preInstallment - remittance;
+
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      const targetStoreId = canViewAll
+        ? (selectedStoreId === "ALL" ? quickStoreId : selectedStoreId)
+        : currentDevice.storeId;
+
+      await addDoc(collection(db, "sales"), {
+        storeId: targetStoreId,
+        monthKey: formatMonthKey(currentYear, currentMonth),
+        customerName,
+        margin,
+        usedPhone,
+        preInstallment,
+        remittance,
+        finalAmount,
+        createdAtMs: Date.now()
+      });
+
+      ["q-name", "q-margin", "q-used", "q-pre", "q-remit"].forEach((id) => ($(id).value = ""));
+      updateQuickPreview();
+    };
+
+    $("btn-save-edit").onclick = async () => {
+      if (!editingSaleId) return;
+      const customerName = $("e-name").value.trim();
+      if (!customerName) { alert("고객이름을 입력해 주세요."); return; }
+
+      const margin = parseAmount($("e-margin").value);
+      const usedPhone = parseAmount($("e-used").value);
+      const preInstallment = parseAmount($("e-pre").value);
+      const remittance = parseAmount($("e-remit").value);
+      const finalAmount = margin + usedPhone - preInstallment - remittance;
+
+      const payload = { customerName, margin, usedPhone, preInstallment, remittance, finalAmount };
+      const canViewAll = currentDevice.role === "admin" || currentDevice.role === "manager";
+      if (canViewAll) {
+        payload.storeId = $("e-store").value;
+      }
+
+      await updateDoc(doc(db, "sales", editingSaleId), payload);
+      $("modal-edit").classList.add("hidden");
+      editingSaleId = null;
+    };
+    $("btn-close-edit").onclick = () => $("modal-edit").classList.add("hidden");
+
+    $("btn-settings").onclick = () => {
+      renderSettingsModal();
+      $("modal-settings").classList.remove("hidden");
+    };
+    $("btn-close-settings").onclick = () => $("modal-settings").classList.add("hidden");
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        ["devices", "stores", "code", "excel"].forEach((t) => {
+          $("tab-" + t).classList.toggle("hidden", t !== tab);
+        });
+      };
+    });
+
+    $("btn-add-store").onclick = async () => {
+      const name = $("new-store-name").value.trim();
+      if (!name) return;
+      const newStore = { id: "store_" + Date.now().toString(36), name };
+      await updateDoc(doc(db, "settings", "main"), {
+        stores: [...configData.stores, newStore]
+      });
+      $("new-store-name").value = "";
+    };
+
+    $("btn-save-visibility").onclick = async () => {
+      const vis = $("set-support-visibility").value;
+      await updateDoc(doc(db, "settings", "main"), { supportVisibility: vis });
+      alert(
+        vis === "all"
+          ? "이제 모든 직원 화면에 '요금지원·송금' 탭이 표시됩니다."
+          : "이제 '요금지원·송금' 탭이 전체 관리자에게만 보입니다."
+      );
+    };
+
+    $("btn-save-admin-code").onclick = async () => {
+      const code = $("set-admin-code").value.trim();
+      if (code.length < 4) return alert("관리자 비밀번호는 4자리 이상으로 입력해 주세요.");
+      if (code === String(configData.accessCode || DEFAULT_CODE)) {
+        return alert("직원 공용 코드와 다르게 설정해 주세요.");
+      }
+      await updateDoc(doc(db, "settings", "main"), { adminCode: code });
+      alert("관리자 전용 비밀번호가 저장되었습니다.");
+    };
+
+    $("btn-save-code").onclick = async () => {
+      const code = $("set-access-code").value.trim();
+      if (code.length < 4) return alert("코드는 4자리 이상으로 입력해 주세요.");
+      if (code === String(configData.adminCode || DEFAULT_ADMIN_CODE)) {
+        return alert("관리자 비밀번호와 다르게 설정해 주세요.");
+      }
+      await updateDoc(doc(db, "settings", "main"), { accessCode: code });
+      alert("공용 접속 코드가 변경되었습니다.");
+    };
+
+    async function init() {
+      try {
+        await signInAnonymously(auth);
+        await ensureConfig();
+
+        onSnapshot(doc(db, "settings", "main"), (snap) => {
+          if (snap.exists()) {
+            configData = snap.data();
+            if (!configData.stores || configData.stores.length === 0) {
+              configData.stores = DEFAULT_STORES;
+            }
+            if (!configData.supportVisibility) {
+              configData.supportVisibility = "admin";
+            }
+            if (!configData.adminCode) {
+              configData.adminCode = DEFAULT_ADMIN_CODE;
+            }
+            renderApp();
+          }
+        });
+
+        onSnapshot(collection(db, "devices"), (snap) => {
+          allDevices = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const me = allDevices.find((d) => d.id === deviceId);
+          currentDevice = me || null;
+
+          if (!me) {
+            showView("view-login");
+          } else if (me.status === "pending") {
+            $("pending-alias").textContent = me.alias;
+            showView("view-pending");
+          } else {
+            showView("view-app");
+            renderApp();
+          }
+        });
+
+        onSnapshot(collection(db, "sales"), (snap) => {
+          allSales = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderApp();
+        });
+
+        onSnapshot(collection(db, "supports"), (snap) => {
+          allSupports = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderApp();
+        });
+      } catch (err) {
+        alert("연결 오류: " + err.message);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
